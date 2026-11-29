@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Font Awesome -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <!-- Style Sheet -->
+    <style>
+      :root {
+        --primary: #2563eb;
+        --secondary: #111827;
+        --light: #ffffff;
+        --rating: #f59e0b;
+      }
+    </style>
+    <link href="style.css" rel="stylesheet" />
+    <title>TechNova - Track Order</title>
+  </head>
+  <body>
+    <!-- ==================== ANNOUNCEMENT BAR ==================== -->
+    <div
+      class="announcement-bar"
+      role="region"
+      aria-label="Promotions and offers"
+    >
+      <div class="announcement-bar__track">
+        <div class="announcement-bar__group">
+          <a
+            href="products.html?category=smartphones"
+            class="announcement-bar__item"
+          >
+            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+            <span>Up to <strong>25% OFF</strong> Flagship Smartphones</span>
+          </a>
+          <span class="announcement-bar__divider" aria-hidden="true">•</span>
+          <a
+            href="products.html?category=laptops"
+            class="announcement-bar__item"
+          >
+            <i class="fa-solid fa-laptop" aria-hidden="true"></i>
+            <span
+              >Free Express Delivery on Laptops over
+              <strong>LE 30,000</strong></span
+            >
+          </a>
+          <span class="announcement-bar__divider" aria-hidden="true">•</span>
+          <a
+            href="products.html?category=headphones"
+            class="announcement-bar__item"
+          >
+            <i class="fa-solid fa-headphones" aria-hidden="true"></i>
+            <span
+              >Bundle &amp; Save <strong>LE 2,500</strong> on Pro Audio</span
+            >
+          </a>
+          <span class="announcement-bar__divider" aria-hidden="true">•</span>
+          <a href="products.html" class="announcement-bar__item">
+            <i class="fa-solid fa-fire" aria-hidden="true"></i>
+            <span
+              >Black Friday Tech Deals Are Live —
+              <strong>Shop Now</strong></span
+            >
+          </a>
+        </div>
+
+        <div class="announcement-bar__group" aria-hidden="true">
+          <a
+            href="products.html?category=smartphones"
+            class="announcement-bar__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+            <span>Up to <strong>25% OFF</strong> Flagship Smartphones</span>
+          </a>
+          <span class="announcement-bar__divider">•</span>
+          <a
+            href="products.html?category=laptops"
+            class="announcement-bar__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-laptop" aria-hidden="true"></i>
+            <span
+              >Free Express Delivery on Laptops over
+              <strong>LE 30,000</strong></span
+            >
+          </a>
+          <span class="announcement-bar__divider">•</span>
+          <a
+            href="products.html?category=headphones"
+            class="announcement-bar__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-headphones" aria-hidden="true"></i>
+            <span
+              >Bundle &amp; Save <strong>LE 2,500</strong> on Pro Audio</span
+            >
+          </a>
+          <span class="announcement-bar__divider">•</span>
+          <a href="products.html" class="announcement-bar__item" tabindex="-1">
+            <i class="fa-solid fa-fire" aria-hidden="true"></i>
+            <span
+              >Black Friday Tech Deals Are Live —
+              <strong>Shop Now</strong></span
+            >
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <header class="navbar" id="navbar">
+      <div class="container">
+        <div class="navbar__inner">
+          <div class="navbar__start">
+            <a href="index.html" class="logo" aria-label="TechNova home">
+              <span class="logo__mark"><i class="fa-solid fa-bolt"></i></span>
+              <span class="logo__text">TechNova</span>
+            </a>
+
+            <nav class="navbar__links" aria-label="Main">
+              <a href="index.html" class="navbar__link">Home</a>
+              <a href="products.html" class="navbar__link">All Tech</a>
+
+              <div class="nav-dropdown" id="navDropdown">
+                <button
+                  class="navbar__link nav-dropdown__toggle"
+                  type="button"
+                  aria-expanded="false"
+                >
+                  Categories
+                  <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="nav-dropdown__menu">
+                  <div class="nav-dropdown__grid">
+                    <a
+                      href="products.html?category=smartphones"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-mobile-screen"></i> Smartphones
+                    </a>
+                    <a
+                      href="products.html?category=laptops"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-laptop"></i> Laptops
+                    </a>
+                    <a
+                      href="products.html?category=tablets"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-tablet-screen-button"></i>
+                      Tablets
+                    </a>
+                    <a
+                      href="products.html?category=headphones"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-headphones"></i> Headphones
+                    </a>
+                    <a
+                      href="products.html?category=smartwatches"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-clock"></i> Smartwatches
+                    </a>
+                    <a
+                      href="products.html?category=gaming"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-gamepad"></i> Gaming
+                    </a>
+                    <a
+                      href="products.html?category=cameras"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-camera"></i> Cameras
+                    </a>
+                    <a
+                      href="products.html?category=accessories"
+                      class="nav-dropdown__item"
+                    >
+                      <i class="fa-solid fa-plug"></i> Accessories
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <a href="orders.html" class="navbar__link active">My Orders</a>
+            </nav>
+          </div>
+
+          <div class="navbar__actions">
+            <div class="navbar__search-box">
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                type="search"
+                id="navbarSearchInput"
+                placeholder="Search products..."
+                autocomplete="off"
+              />
+            </div>
+
+            <button
+              class="navbar__icon navbar__icon--search-mobile"
+              type="button"
+              id="mobileSearchTrigger"
+              aria-label="Search"
+            >
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+
+            <button
+              class="navbar__icon navbar__icon--account"
+              type="button"
+              aria-label="Account"
+            >
+              <i class="fa-regular fa-user"></i>
+            </button>
+
+            <button
+              class="navbar__icon"
+              type="button"
+              id="wishlistBtn"
+              aria-label="Wishlist"
+            >
+              <i class="fa-regular fa-heart"></i>
+              <span class="cart-badge" id="wishlistBadge" hidden>0</span>
+            </button>
+
+            <button
+              class="navbar__icon"
+              type="button"
+              id="cartBtn"
+              aria-label="Shopping cart"
+            >
+              <i class="fa-solid fa-bag-shopping"></i>
+              <span class="cart-badge" id="cartBadge" hidden>0</span>
+            </button>
+
+            <button
+              class="navbar__icon navbar__icon--burger"
+              type="button"
+              id="openMenu"
+              aria-label="Open menu"
+            >
+              <i class="fa-solid fa-bars"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ Mobile drawer ============ -->
+    <div class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer__backdrop" data-close-menu></div>
+      <aside class="drawer__panel">
+        <div class="drawer__head">
+          <a href="index.html" class="logo" aria-label="TechNova home">
+            <span class="logo__mark"><i class="fa-solid fa-bolt"></i></span>
+            <span class="logo__text">TechNova</span>
+          </a>
+          <button
+            class="navbar__icon"
+            type="button"
+            data-close-menu
+            aria-label="Close menu"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <nav class="drawer__links" aria-label="Mobile">
+          <a href="index.html" class="drawer__link">Home</a>
+          <a href="products.html" class="drawer__link">All Tech</a>
+          <div class="drawer__accordion">
+            <button class="drawer__link drawer__accordion-toggle" type="button">
+              Categories <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="drawer__sublinks">
+              <a href="products.html?category=smartphones" class="drawer__link"
+                >Smartphones</a
+              >
+              <a href="products.html?category=laptops" class="drawer__link"
+                >Laptops</a
+              >
+              <a href="products.html?category=tablets" class="drawer__link"
+                >Tablets</a
+              >
+              <a href="products.html?category=headphones" class="drawer__link"
+                >Headphones</a
+              >
+              <a href="products.html?category=smartwatches" class="drawer__link"
+                >Smartwatches</a
+              >
+              <a href="products.html?category=gaming" class="drawer__link"
+                >Gaming</a
+              >
+              <a href="products.html?category=cameras" class="drawer__link"
+                >Cameras</a
+              >
+              <a href="products.html?category=accessories" class="drawer__link"
+                >Accessories</a
+              >
+            </div>
+          </div>
+          <a href="orders.html" class="drawer__link active">My Orders</a>
+        </nav>
+      </aside>
+    </div>
+
+    <!-- ==================== TRACK ORDER CONTENT ==================== -->
+    <main class="container orders-page">
+      <div class="catalog-header">
+        <div>
+          <div class="catalog-breadcrumb">
+            <a href="index.html">Home</a>
+            <i class="fa-solid fa-chevron-right chevron-icon"></i>
+            <a href="orders.html">My Orders</a>
+            <i class="fa-solid fa-chevron-right chevron-icon"></i>
+            <span>Track Order</span>
+          </div>
+          <h1 class="catalog-title" id="trackOrderHeading">Order #TN-98421</h1>
+        </div>
+      </div>
+
+      <!-- كارت مراحل التتبع (Stepper) - حالة: وصل واتكنسل -->
+      <div class="order-stepper-card">
+        <div class="order-stepper" data-order-status="cancelled">
+          <!-- الخطوة 1: عدى بيها -> أخضر (is-done) -->
+          <div class="order-step is-done" data-step="in_preparation">
+            <span class="order-step__oval">
+              <i class="fa-solid fa-box" aria-hidden="true"></i>
+            </span>
+            <span class="order-step__label">In Preparation</span>
+          </div>
+
+          <span class="order-step__connector is-done" aria-hidden="true"></span>
+
+          <!-- الخطوة 2: عدى بيها -> أخضر (is-done) -->
+          <div class="order-step is-done" data-step="shipped">
+            <span class="order-step__oval">
+              <i class="fa-solid fa-people-carry-box" aria-hidden="true"></i>
+            </span>
+            <span class="order-step__label">Shipped</span>
+          </div>
+
+          <span class="order-step__connector is-done" aria-hidden="true"></span>
+
+          <!-- الخطوة 3: عدى بيها -> أخضر (is-done) -->
+          <div class="order-step is-done" data-step="in_delivery">
+            <span class="order-step__oval">
+              <i class="fa-solid fa-truck" aria-hidden="true"></i>
+            </span>
+            <span class="order-step__label">In Delivery</span>
+          </div>
+
+          <span class="order-step__connector is-done" aria-hidden="true"></span>
+
+          <!-- الخطوة 4: وصل عند العميل -> أخضر (is-done) -->
+          <div class="order-step is-done" data-step="delivered">
+            <span class="order-step__oval">
+              <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            </span>
+            <span class="order-step__label">Delivered</span>
+          </div>
+
+          <!-- خط واصل أحمر للإلغاء -->
+          <span
+            class="order-step__connector is-cancelled"
+            aria-hidden="true"
+          ></span>
+
+          <!-- الخطوة 5: اتكنسل عند الاستلام -> أحمر (is-cancelled) -->
+          <div class="order-step is-cancelled" data-step="cancelled">
+            <span class="order-step__oval">
+              <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+            </span>
+            <span class="order-step__label">Cancelled</span>
+          </div>
+        </div>
+
+        <p class="order-cancel-note">
+          Order cancelled / Not received upon delivery
+        </p>
+      </div>
+
+      <!-- كارت تفاصيل الأوردر بنفس تنسيق TechNova -->
+      <div class="orders-list">
+        <div class="order-card" data-order-code="TN-98421">
+          <div class="order-card__header">
+            <div class="order-card__meta-group">
+              <span class="order-card__label">Order ID</span>
+              <strong class="order-card__value">#TN-98421</strong>
+            </div>
+            <div class="order-card__meta-group">
+              <span class="order-card__label">Date Placed</span>
+              <span class="order-card__date">May 24, 2026</span>
+            </div>
+            <div class="order-card__meta-group">
+              <span class="order-card__label">Total Amount</span>
+              <strong class="order-card__price-total">LE 69,990</strong>
+            </div>
+            <div>
+              <span class="order-status-badge order-status-badge--cancelled">
+                Cancelled
+              </span>
+            </div>
+          </div>
+
+          <div class="order-item">
+            <img
+              src="images/Apple_IPhone_16.webp"
+              alt="iPhone 16 Pro"
+              class="order-item__img"
+            />
+            <div class="order-item__details">
+              <h4 class="order-item__name">iPhone 16 Pro</h4>
+              <p class="order-item__specs">Qty: 1 &bull; Desert Titanium</p>
+            </div>
+            <span class="order-item__price">LE 69,990</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="order-track-actions">
+        <a href="orders.html" class="side-panel__btn-clear">
+          <i class="fa-solid fa-arrow-left"></i> Back to My Orders
+        </a>
+      </div>
+    </main>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__main">
+          <div class="site-footer__brand">
+            <a href="index.html" class="logo" aria-label="TechNova home">
+              <span class="logo__mark">
+                <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+              </span>
+              <span class="logo__text">TechNova</span>
+            </a>
+
+            <p class="site-footer__description">
+              The latest smartphones, laptops, audio and accessories—carefully
+              selected to bring more technology to your everyday life.
+            </p>
+          </div>
+
+          <div class="site-footer__column">
+            <h2 class="site-footer__heading">Explore</h2>
+            <a href="products.html?category=smartphones">Smartphones</a>
+            <a href="products.html?category=laptops">Laptops</a>
+            <a href="products.html?category=headphones">Audio</a>
+            <a href="products.html?category=accessories">Accessories</a>
+            <a href="products.html">Deals</a>
+          </div>
+
+          <div class="site-footer__column">
+            <h2 class="site-footer__heading">Customer care</h2>
+            <a href="#">Contact us</a>
+            <a href="#">FAQs</a>
+            <a href="#">Shipping information</a>
+            <a href="#">Returns &amp; exchanges</a>
+            <a href="track-order.html">Track your order</a>
+          </div>
+
+          <div class="site-footer__column">
+            <h2 class="site-footer__heading">Follow us</h2>
+            <div class="site-footer__socials">
+              <a href="#" aria-label="Instagram">
+                <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+              </a>
+              <a href="#" aria-label="Facebook">
+                <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+              </a>
+              <a href="#" aria-label="TikTok">
+                <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
+              </a>
+              <a href="#" aria-label="YouTube">
+                <i class="fa-brands fa-youtube" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class="site-footer__bottom">
+          <p>© 2026 TechNova. All rights reserved.</p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

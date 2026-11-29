@@ -1235,152 +1235,300 @@
     }
 
     // ==========================================
-    // 8. Catalog Filtering, Slim Brand Strip & Search (products.html)
+    // 8. Catalog Filtering, Circles Strip, Sidebar & Breadcrumb (products.html)
     // ==========================================
     const catalogGrid = document.getElementById("catalogProductsGrid");
     if (catalogGrid) {
       const urlParams = new URLSearchParams(window.location.search);
-      const initialCat = (urlParams.get("category") || "all").toLowerCase();
-      const initialBrand = (urlParams.get("brand") || "all").toLowerCase();
+
+      const CATEGORY_NAMES = {
+        smartphones: "Smartphones",
+        laptops: "Laptops",
+        tablets: "Tablets",
+        headphones: "Headphones",
+        smartwatches: "Smartwatches",
+        gaming: "Gaming",
+        cameras: "Cameras",
+        accessories: "Accessories",
+      };
+
+      // Image of each category circle (change the paths to whatever you like)
+      const CATEGORY_IMAGES = {
+        smartphones: "images/Samsung Galaxy S26.webp",
+        laptops: "images/laptop.webp",
+        tablets: "images/tablet.jpg",
+        headphones: "images/headphone.webp",
+        smartwatches: "images/Shop_Apple_Watch.webp",
+        gaming: "images/play station.jpg",
+        cameras: "images/cameras.jpg",
+        accessories: "images/accessories.webp",
+      };
+
+      // Brand logos (key = brand name in lowercase). A brand without a logo
+      // (or a missing file) shows its name inside the circle instead.
+      const BRAND_LOGOS = {
+        apple: "images/brands/apple.png",
+        samsung: "images/brands/samsung.png",
+        xiaomi: "images/brands/xiaomi.png",
+        oppo: "images/brands/oppo.png",
+        realme: "images/brands/realme.png",
+        infinix: "images/brands/infinix.png",
+      };
 
       let filterState = {
-        category: initialCat,
-        brand: initialBrand,
+        category: (urlParams.get("category") || "all").toLowerCase(),
+        brand: (urlParams.get("brand") || "all").toLowerCase(),
         maxPrice: 120000,
         search: "",
         sort: "featured",
       };
+      if (
+        filterState.category !== "all" &&
+        !CATEGORY_NAMES[filterState.category]
+      ) {
+        filterState.category = "all";
+      }
 
-      const categoryBtns = $$("#categoryFilterList .filter-pill");
-      const brandStrip = $("#brandStrip");
-      const brandStripList = $("#brandStripList");
-      const brandStripTitle = $("#brandStripTitle");
-      const clearBrandBtn = $("#clearBrandBtn");
+      const shopStripRow = $("#shopStripRow");
+      const shopStripTitle = $("#shopStripTitle");
+      const catalogCrumbs = $("#catalogCrumbs");
+      const catalogSidebar = $("#catalogSidebar");
+      const sidebarCategories = $("#categoryFilterList");
+      const sidebarBrands = $("#brandFilterList");
+      const sidebarSearch = $("#sidebarSearch");
+      const sidebarSearchForm = $("#sidebarSearchForm");
+      const filterToggle = $("#filterToggle");
       const priceInput = $("#priceRangeInput");
       const priceValueLabel = $("#priceRangeValue");
       const sortSelect = $("#sortSelect");
       const resetBtn = $("#resetFiltersBtn");
       const catalogTitle = $("#catalogTitle");
-      const breadcrumbCat = $("#breadcrumbCategory");
       const countLabel = $("#productsCountLabel");
       const navbarSearch = $("#navbarSearchInput");
 
-      const getBrandInitials = (brandName) =>
-        brandName
-          .split(/\s+/)
-          .map((part) => part[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase();
+      let lastStripMode = "";
 
-      const getCategoryBrands = (category) => {
-        const categoryProducts = ALL_PRODUCTS.filter(
-          (p) => p.category === category,
-        );
-
-        const brandCounts = categoryProducts.reduce((acc, item) => {
-          acc[item.brand] = (acc[item.brand] || 0) + 1;
-          return acc;
-        }, {});
-
-        return Object.entries(brandCounts).map(([brand, count]) => ({
-          brand,
-          count,
-        }));
+      // ---------- helpers ----------
+      const titleCase = (str) => str.replace(/\b\w/g, (c) => c.toUpperCase());
+      const categoryLabel = (c) => CATEGORY_NAMES[c] || titleCase(c);
+      const prodBrand = (p) => p.brand.toLowerCase();
+      const brandLabel = (b) => {
+        const found = ALL_PRODUCTS.find((p) => prodBrand(p) === b);
+        return found ? found.brand : titleCase(b);
       };
 
-      const renderBrandStrip = () => {
-        if (!brandStrip || !brandStripList) return;
+      // Brands that really exist inside a category (or in all of them)
+      const brandsOfCategory = (cat) => {
+        const seen = [];
+        ALL_PRODUCTS.forEach((p) => {
+          if (cat !== "all" && p.category !== cat) return;
+          const b = prodBrand(p);
+          if (!seen.includes(b)) seen.push(b);
+        });
+        return seen;
+      };
 
-        if (filterState.category === "all") {
-          brandStrip.classList.add("brand-strip--hidden");
-          brandStripList.innerHTML = "";
-          if (clearBrandBtn) clearBrandBtn.hidden = true;
-          return;
+      const countBrand = (b, cat) =>
+        ALL_PRODUCTS.filter(
+          (p) => prodBrand(p) === b && (cat === "all" || p.category === cat),
+        ).length;
+
+      // If the new category doesn't have the chosen brand, go back to all brands
+      const onCategoryChange = () => {
+        if (
+          filterState.category !== "all" &&
+          filterState.brand !== "all" &&
+          !brandsOfCategory(filterState.category).includes(filterState.brand)
+        ) {
+          filterState.brand = "all";
+        }
+      };
+
+      const syncUrl = () => {
+        const url = new URL(window.location.href);
+        if (filterState.category === "all") url.searchParams.delete("category");
+        else url.searchParams.set("category", filterState.category);
+        if (filterState.brand === "all") url.searchParams.delete("brand");
+        else url.searchParams.set("brand", filterState.brand);
+        window.history.replaceState({}, "", url);
+      };
+
+      // ---------- circles strip (categories <-> brands) ----------
+      const circleHTML = ({ kind, value, label, active, disc }) => `
+        <button type="button" class="shop-circle${active ? " is-active" : ""}"
+          data-kind="${kind}" data-value="${value}" aria-pressed="${active}">
+          <span class="shop-circle__disc">${disc}</span>
+          <span class="shop-circle__label">${label}</span>
+        </button>`;
+
+      const renderStrip = () => {
+        if (!shopStripRow) return;
+        const mode = filterState.category === "all" ? "categories" : "brands";
+        let html = "";
+
+        if (mode === "categories") {
+          if (shopStripTitle) shopStripTitle.textContent = "Categories";
+          html += circleHTML({
+            kind: "cat",
+            value: "all",
+            label: "All Tech",
+            active: true,
+            disc: `<span class="shop-circle__all">All</span>`,
+          });
+          Object.keys(CATEGORY_NAMES).forEach((cat) => {
+            const img = CATEGORY_IMAGES[cat];
+            html += circleHTML({
+              kind: "cat",
+              value: cat,
+              label: CATEGORY_NAMES[cat],
+              active: false,
+              disc: img
+                ? `<img class="shop-circle__img" src="${img}" alt="${CATEGORY_NAMES[cat]}" />`
+                : `<i class="fa-solid fa-microchip"></i>`,
+            });
+          });
+        } else {
+          if (shopStripTitle) {
+            shopStripTitle.textContent = `Brands — ${categoryLabel(filterState.category)}`;
+          }
+          html += circleHTML({
+            kind: "brand",
+            value: "all",
+            label: "All Brands",
+            active: filterState.brand === "all",
+            disc: `<span class="shop-circle__all">All<br />Brands</span>`,
+          });
+          brandsOfCategory(filterState.category).forEach((b) => {
+            const name = brandLabel(b);
+            const logo = BRAND_LOGOS[b];
+            html += circleHTML({
+              kind: "brand",
+              value: b,
+              label: name,
+              active: filterState.brand === b,
+              disc: logo
+                ? `<img class="shop-circle__logo" src="${logo}" alt="${name}"
+                    onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'shop-circle__text',textContent:this.alt}))" />`
+                : `<span class="shop-circle__text">${name}</span>`,
+            });
+          });
         }
 
-        brandStrip.classList.remove("brand-strip--hidden");
-
-        const brands = getCategoryBrands(filterState.category);
-
-        if (brandStripTitle) {
-          brandStripTitle.textContent = `${filterState.category} types:`;
+        shopStripRow.innerHTML = html;
+        if (lastStripMode !== mode) {
+          shopStripRow.scrollLeft = 0;
+          lastStripMode = mode;
         }
+      };
 
-        if (clearBrandBtn) {
-          clearBrandBtn.hidden = filterState.brand === "all";
+      // ---------- breadcrumb: Home / Shop / Category / Brand ----------
+      const renderCrumbs = () => {
+        if (!catalogCrumbs) return;
+        const trail = [{ label: "Shop", cat: "all", brand: "all" }];
+        if (filterState.category !== "all") {
+          trail.push({
+            label: categoryLabel(filterState.category),
+            cat: filterState.category,
+            brand: "all",
+          });
         }
-
-        brandStripList.innerHTML = brands
-          .map(({ brand, count }) => {
-            const isActive =
-              filterState.brand.toLowerCase() === brand.toLowerCase();
-            return `
-              <button
-                type="button"
-                class="brand-pill ${isActive ? "active" : ""}"
-                data-brand="${brand}"
-                aria-pressed="${isActive}"
-              >
-                <span class="brand-pill__circle" aria-hidden="true">${getBrandInitials(brand)}</span>
-                <span>${brand}</span>
-                <span class="brand-pill__count">(${count})</span>
-              </button>`;
+        if (filterState.brand !== "all") {
+          trail.push({
+            label: brandLabel(filterState.brand),
+            cat: filterState.category,
+            brand: filterState.brand,
+          });
+        }
+        catalogCrumbs.innerHTML = trail
+          .map((step, i) => {
+            const isLast = i === trail.length - 1;
+            const item = isLast
+              ? `<span class="catalog-crumbs__current" aria-current="page">${step.label}</span>`
+              : `<button type="button" class="catalog-crumbs__link" data-cat="${step.cat}" data-brand="${step.brand}">${step.label}</button>`;
+            return `<span class="catalog-crumbs__sep">/</span>${item}`;
           })
           .join("");
-
-        $$("#brandStripList .brand-pill").forEach((btn) => {
-          btn.addEventListener("click", () => {
-            const clickedBrand = btn.dataset.brand;
-            filterState.brand =
-              filterState.brand.toLowerCase() === clickedBrand.toLowerCase()
-                ? "all"
-                : clickedBrand;
-            renderCatalog();
-          });
-        });
       };
 
-      if (clearBrandBtn) {
-        clearBrandBtn.addEventListener("click", () => {
-          filterState.brand = "all";
-          renderCatalog();
-        });
-      }
+      // ---------- sidebar: fixed Categories + Brands that change ----------
+      const pillHTML = ({ kind, value, label, count, active }) => `
+        <button type="button" class="filter-pill${active ? " active" : ""}"
+          data-kind="${kind}" data-value="${value}">
+          <span>${label}</span>
+          <span class="filter-pill__count">${count}</span>
+        </button>`;
 
-      const renderCatalog = () => {
-        categoryBtns.forEach((btn) => {
-          btn.classList.toggle(
-            "active",
-            btn.dataset.cat === filterState.category,
-          );
-        });
-
-        renderBrandStrip();
-
-        const displayCatName =
-          filterState.category === "all"
-            ? "All Products"
-            : filterState.brand === "all"
-              ? filterState.category
-              : `${filterState.category} / ${filterState.brand}`;
-
-        if (catalogTitle) {
-          catalogTitle.textContent =
-            filterState.category === "all"
-              ? "All Products"
-              : filterState.category;
+      const renderSidebar = () => {
+        if (sidebarCategories) {
+          let html = pillHTML({
+            kind: "cat",
+            value: "all",
+            label: "All Tech",
+            count: ALL_PRODUCTS.length,
+            active: filterState.category === "all",
+          });
+          Object.keys(CATEGORY_NAMES).forEach((cat) => {
+            html += pillHTML({
+              kind: "cat",
+              value: cat,
+              label: CATEGORY_NAMES[cat],
+              count: ALL_PRODUCTS.filter((p) => p.category === cat).length,
+              active: filterState.category === cat,
+            });
+          });
+          sidebarCategories.innerHTML = html;
         }
-        if (breadcrumbCat) breadcrumbCat.textContent = displayCatName;
+
+        if (sidebarBrands) {
+          const cat = filterState.category;
+          let html = pillHTML({
+            kind: "brand",
+            value: "all",
+            label: "All Brands",
+            count:
+              cat === "all"
+                ? ALL_PRODUCTS.length
+                : ALL_PRODUCTS.filter((p) => p.category === cat).length,
+            active: filterState.brand === "all",
+          });
+          brandsOfCategory(cat).forEach((b) => {
+            html += pillHTML({
+              kind: "brand",
+              value: b,
+              label: brandLabel(b),
+              count: countBrand(b, cat),
+              active: filterState.brand === b,
+            });
+          });
+          sidebarBrands.innerHTML = html;
+        }
+
+        if (sidebarSearch && document.activeElement !== sidebarSearch) {
+          sidebarSearch.value = filterState.search;
+        }
+      };
+
+      // ---------- main render ----------
+      const renderCatalog = () => {
+        if (catalogTitle) {
+          const cat = filterState.category;
+          const brand = filterState.brand;
+          catalogTitle.textContent =
+            cat === "all" && brand === "all"
+              ? "All Products"
+              : cat === "all"
+                ? brandLabel(brand)
+                : brand === "all"
+                  ? categoryLabel(cat)
+                  : `${brandLabel(brand)} ${categoryLabel(cat)}`;
+        }
 
         let filtered = ALL_PRODUCTS.filter((p) => {
           const matchCat =
             filterState.category === "all" ||
             p.category === filterState.category;
           const matchBrand =
-            filterState.category === "all" ||
-            filterState.brand === "all" ||
-            p.brand.toLowerCase() === filterState.brand.toLowerCase();
+            filterState.brand === "all" || prodBrand(p) === filterState.brand;
           const matchPrice = p.price <= filterState.maxPrice;
           const matchSearch =
             p.name.toLowerCase().includes(filterState.search) ||
@@ -1398,6 +1546,10 @@
           countLabel.textContent = `Showing ${filtered.length} product${filtered.length === 1 ? "" : "s"}`;
         }
 
+        renderStrip();
+        renderCrumbs();
+        renderSidebar();
+
         if (filtered.length === 0) {
           catalogGrid.innerHTML = `
             <div class="catalog-empty">
@@ -1411,17 +1563,43 @@
         updateUI();
       };
 
-      categoryBtns.forEach((btn) => {
-        btn.addEventListener("click", () => {
-          filterState.category = btn.dataset.cat;
-          filterState.brand = "all";
-          const newUrl =
-            filterState.category === "all"
-              ? "products.html"
-              : `products.html?category=${filterState.category}`;
-          window.history.replaceState({}, "", newUrl);
-          renderCatalog();
+      // One place that applies a category / brand choice (circles + sidebar)
+      const applyFilter = (kind, value) => {
+        if (kind === "cat") {
+          filterState.category = value;
+          onCategoryChange();
+        } else {
+          filterState.brand = value;
+        }
+        filterState.search = "";
+        if (navbarSearch) navbarSearch.value = "";
+        syncUrl();
+        renderCatalog();
+      };
+
+      shopStripRow?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".shop-circle");
+        if (!btn) return;
+        applyFilter(btn.dataset.kind, btn.dataset.value);
+      });
+
+      [sidebarCategories, sidebarBrands].forEach((list) => {
+        list?.addEventListener("click", (e) => {
+          const btn = e.target.closest(".filter-pill");
+          if (!btn) return;
+          applyFilter(btn.dataset.kind, btn.dataset.value);
         });
+      });
+
+      catalogCrumbs?.addEventListener("click", (e) => {
+        const link = e.target.closest(".catalog-crumbs__link");
+        if (!link) return;
+        filterState.category = link.dataset.cat;
+        filterState.brand = link.dataset.brand;
+        filterState.search = "";
+        if (navbarSearch) navbarSearch.value = "";
+        syncUrl();
+        renderCatalog();
       });
 
       if (priceInput) {
@@ -1447,6 +1625,19 @@
         });
       }
 
+      sidebarSearch?.addEventListener("input", (e) => {
+        filterState.search = e.target.value.trim().toLowerCase();
+        if (navbarSearch) navbarSearch.value = e.target.value;
+        renderCatalog();
+      });
+
+      sidebarSearchForm?.addEventListener("submit", (e) => e.preventDefault());
+
+      filterToggle?.addEventListener("click", () => {
+        const open = catalogSidebar.classList.toggle("is-open");
+        filterToggle.setAttribute("aria-expanded", String(open));
+      });
+
       if (resetBtn) {
         resetBtn.addEventListener("click", () => {
           filterState = {
@@ -1460,6 +1651,7 @@
           if (priceValueLabel) priceValueLabel.textContent = "LE 120,000";
           if (sortSelect) sortSelect.value = "featured";
           if (navbarSearch) navbarSearch.value = "";
+          if (sidebarSearch) sidebarSearch.value = "";
           window.history.replaceState({}, "", "products.html");
           renderCatalog();
         });
@@ -1811,8 +2003,8 @@
   const dealSlider = $("#dealSlider");
   const dealViewport = $("#dealViewport");
   const dealTrack = $("#dealTrack");
-  const dealSlides = $$(".deal-slide", dealSlider);
-  const dealDots = $$("[data-deal-dot]", dealSlider);
+  const dealSlides = dealSlider ? $$(".deal-slide", dealSlider) : [];
+  const dealDots = dealSlider ? $$("[data-deal-dot]", dealSlider) : [];
 
   if (dealSlider && dealViewport && dealTrack && dealSlides.length > 0) {
     let dealIndex = 0;
@@ -1896,4 +2088,66 @@
     goToDeal(0);
     startAutoDeal();
   }
+})();
+
+/* ==============================
+  Catalog layout switcher
+  بيغير عدد المنتجات فى الصف، والخيارات اللى مش ينفع تتعرض على الشاشة بتختفى
+================================ */
+(() => {
+  const grid = document.getElementById("catalogProductsGrid");
+  const box = document.getElementById("layoutSwitch");
+  if (!grid || !box) return;
+
+  const OPTIONS = [6, 5, 4, 3, 2, 1];
+  const KEY = "technova_catalog_cols";
+  const MIN_CARD = 230; // أقل عرض مريح للكارت + المسافة (px)
+
+  let wanted = 3;
+  try {
+    wanted = Number(localStorage.getItem(KEY)) || 3;
+  } catch (e) {}
+
+  // أكبر عدد أعمدة ينفع يتعرض على عرض شبكة المنتجات الحالى
+  const maxCols = () => {
+    const w = window.innerWidth;
+    if (w < 600) return 2;
+    const inner = grid.clientWidth || w - 32;
+    return Math.max(2, Math.min(6, Math.floor((inner + 16) / MIN_CARD)));
+  };
+
+  box.innerHTML = OPTIONS.map(
+    (n) => `
+      <button type="button" class="layout-btn" data-cols="${n}"
+        aria-label="${n === 1 ? "List view" : n + " products per row"}" aria-pressed="false">
+        <span class="layout-ico${n === 1 ? " is-list" : ""}">${"<i></i>".repeat(n === 1 ? 3 : n)}</span>
+      </button>`,
+  ).join("");
+
+  const apply = () => {
+    const max = maxCols();
+    const cols = Math.min(wanted, max); // الاختيار بيرجع لوحده لما الشاشة تكبر
+    box.querySelectorAll(".layout-btn").forEach((btn) => {
+      const n = Number(btn.dataset.cols);
+      const on = n === cols;
+      btn.hidden = n > max;
+      btn.classList.toggle("is-active", on);
+      btn.setAttribute("aria-pressed", String(on));
+    });
+    grid.style.setProperty("--cols", cols);
+    grid.dataset.cols = cols;
+  };
+
+  box.addEventListener("click", (e) => {
+    const btn = e.target.closest(".layout-btn");
+    if (!btn) return;
+    wanted = Number(btn.dataset.cols);
+    try {
+      localStorage.setItem(KEY, wanted);
+    } catch (err) {}
+    apply();
+  });
+
+  window.addEventListener("resize", apply);
+  apply();
 })();

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WANDA — Track Order</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400..700;1,400..700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <style>
+      :root {
+        --primary: #00173e;
+        --secondary: #0f0d0d;
+        --light: #ffffff;
+      }
+    </style>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-page="track-order">
+    <!-- ==================== NAVBAR ==================== -->
+    <div class="site-header-wrap" id="siteHeader">
+      <div class="announcement">
+        <div class="marquee" id="marquee">
+          <div class="marquee-group">
+            <span>Free shipping on orders over EGP 1,500</span>
+            <span>New Season Collection — Now Live</span>
+            <span>Express delivery available across Egypt</span>
+            <span>Sign up for 10% off your first order</span>
+          </div>
+        </div>
+      </div>
+
+      <header class="site-header">
+        <div class="container">
+          <div class="header-inner">
+            <button
+              class="icon-btn burger"
+              id="openMenu"
+              aria-label="Open menu"
+            >
+              <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <nav class="desktop-nav" aria-label="Main">
+              <a href="index.html" class="nav-link">HOME</a>
+              <a href="products.html" class="nav-link">SHOP</a>
+              <a href="products.html" class="nav-link">NEW ARRIVALS</a>
+              <a href="orders.html" class="nav-link active">MY ORDERS</a>
+              <a href="contact.html" class="nav-link">CONTACT</a>
+            </nav>
+
+            <a href="index.html" class="logo">WANDA</a>
+
+            <div class="header-actions">
+              <button
+                class="icon-btn cart-btn"
+                id="cartBtn"
+                aria-label="Open shopping bag"
+              >
+                <i class="fa-solid fa-bag-shopping"></i>
+                <span class="cart-count" id="cartCount">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+    </div>
+
+    <div class="header-spacer"></div>
+
+    <!-- ==================== Mobile slide-in menu ==================== -->
+    <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+      <div class="mobile-backdrop" data-close-menu></div>
+      <aside class="mobile-panel">
+        <div class="mobile-head">
+          <span class="mobile-logo">WANDA</span>
+          <button class="icon-btn" data-close-menu aria-label="Close menu">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <nav class="mobile-nav" aria-label="Mobile">
+          <a href="index.html" class="mobile-link">HOME</a>
+          <a href="products.html" class="mobile-link">SHOP</a>
+          <a href="products.html" class="mobile-link">NEW ARRIVALS</a>
+          <a href="orders.html" class="mobile-link active">MY ORDERS</a>
+          <a href="contact.html" class="mobile-link">CONTACT</a>
+        </nav>
+      </aside>
+    </div>
+
+    <!-- ==================== TRACK ORDER CONTENT ==================== -->
+    <main>
+      <div class="container orders-page-main" style="max-width: 960px">
+        <!-- عنوان رقم الأوردر -->
+        <h1 class="order-detail-heading" id="orderHeading">Order #1WFXOFM</h1>
+
+        <!-- كارت مراحل الطلب (نفس شكل الصورة بالظبط) -->
+        <div class="order-stepper-card">
+          <div class="order-stepper" data-order-status="in_delivery">
+            <!-- الخطوة 1: عدى بيها -> أخضر (is-done) -->
+            <div class="order-step is-done" data-step="in_preparation">
+              <span class="order-step__oval">
+                <i class="fa-solid fa-box" aria-hidden="true"></i>
+              </span>
+              <span class="order-step__label">In Preparation</span>
+            </div>
+
+            <!-- خط واصل أخضر (is-done) -->
+            <span
+              class="order-step__connector is-done"
+              aria-hidden="true"
+            ></span>
+
+            <!-- الخطوة 2: عدى بيها -> أخضر (is-done) -->
+            <div class="order-step is-done" data-step="shipped">
+              <span class="order-step__oval">
+                <i class="fa-solid fa-people-carry-box" aria-hidden="true"></i>
+              </span>
+              <span class="order-step__label">Shipped</span>
+            </div>
+
+            <!-- خط واصل أخضر (is-done) -->
+            <span
+              class="order-step__connector is-done"
+              aria-hidden="true"
+            ></span>
+
+            <!-- الخطوة 3: المرحلة الحالية -> أخضر (is-done) -->
+            <div class="order-step is-done" data-step="in_delivery">
+              <span class="order-step__oval">
+                <i class="fa-solid fa-truck" aria-hidden="true"></i>
+              </span>
+              <span class="order-step__label">In Delivery</span>
+            </div>
+
+            <!-- خط واصل رمادي (لسه موصلش) -->
+            <span class="order-step__connector" aria-hidden="true"></span>
+
+            <!-- الخطوة 4: لسه موصلش -> رمادي (بدون is-done) -->
+            <div class="order-step" data-step="delivered">
+              <span class="order-step__oval">
+                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+              </span>
+              <span class="order-step__label">Delivered</span>
+            </div>
+
+            <!--
+              ================================================================
+              مرحلة الإلغاء / الرفض (مخفية افتراضياً بـ hidden):
+              في الـ Backend: لو الأوردر اتلغى أو العميل مستلموش:
+              1. شيل attribute الـ hidden من السطرين الجايين
+              2. وحط class="is-cancelled" على الخط اللي قبلها
+              ================================================================
+            -->
+            <span
+              class="order-step__connector is-cancelled"
+              aria-hidden="true"
+              hidden
+            ></span>
+            <div class="order-step is-cancelled" data-step="cancelled" hidden>
+              <span class="order-step__oval">
+                <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+              </span>
+              <span class="order-step__label">Cancelled</span>
+            </div>
+          </div>
+
+          <!-- رسالة سبب الإلغاء (تظهر فقط مع Cancelled في الـ Backend) -->
+          <p class="order-cancel-note" hidden>
+            Order cancelled / Not received upon delivery
+          </p>
+        </div>
+
+        <!-- كارت تفاصيل الأوردر تحت المراحل -->
+        <div class="order-card" data-order-code="1WFXOFM">
+          <div class="order-card-header">
+            <span><strong>Order ID:</strong> 1WFXOFM</span>
+            <span><strong>Date:</strong> 20/11/2026</span>
+          </div>
+          <p class="order-info-line">
+            <strong>Recipient:</strong> David Raoof (01200000000)
+          </p>
+          <p class="order-info-address">
+            <strong>Address:</strong> 15 Tahrir Street, Downtown, Cairo
+          </p>
+
+          <div class="order-items-group">
+            <div class="checkout-item-row">
+              <img
+                src="./assets/img2_1.webp"
+                alt="Oversize premium cotton hoodie"
+                class="checkout-item-img"
+              />
+              <div class="checkout-item-details">
+                <span>Oversize premium cotton hoodie</span>
+                <span class="checkout-item-meta"
+                  >Qty: 1 &bull; Size: M &bull; Style 1</span
+                >
+              </div>
+              <strong>LE 750</strong>
+            </div>
+          </div>
+
+          <div class="checkout-total-row">
+            <span>Total:</span>
+            <span class="checkout-total-price">LE 750</span>
+          </div>
+        </div>
+
+        <div class="orders-actions">
+          <a href="orders.html" class="btn orders-continue-btn">
+            Back to My Orders
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <!-- ================= FOOTER ================= -->
+    <footer class="site-footer" id="footer">
+      <div class="site-footer__inner">
+        <a class="site-footer__logo" href="index.html" aria-label="Wanda home"
+          >WANDA</a
+        >
+        <p class="site-footer__description">
+          Contemporary pieces designed for everyday expression. Crafted with
+          intention, made to be lived in.
+        </p>
+        <nav class="site-footer__links" aria-label="Footer links">
+          <a href="index.html">Home</a>
+          <a href="products.html">Shop</a>
+          <a href="products.html">New Arrivals</a>
+          <a href="orders.html">My Orders</a>
+          <a href="contact.html">Contact</a>
+        </nav>
+        <div class="site-footer__socials" aria-label="Social media">
+          <a href="#" aria-label="Instagram"
+            ><i class="fa-brands fa-instagram" aria-hidden="true"></i
+          ></a>
+          <a href="#" aria-label="Facebook"
+            ><i class="fa-brands fa-facebook-f" aria-hidden="true"></i
+          ></a>
+          <a href="#" aria-label="TikTok"
+            ><i class="fa-brands fa-tiktok" aria-hidden="true"></i
+          ></a>
+          <a href="#" aria-label="WhatsApp"
+            ><i class="fa-brands fa-whatsapp" aria-hidden="true"></i
+          ></a>
+        </div>
+        <p class="site-footer__copyright">© 2026 WANDA. All rights reserved.</p>
+      </div>
+    </footer>
+
+    <script src="products-data.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

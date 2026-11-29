@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Font Awesome -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+
+    <!-- Theme Variables & Style Sheet -->
+    <style>
+      :root {
+        --primary: #2d3d17;
+        --secondary: #23281c;
+        --light: #fbf9f4;
+      }
+    </style>
+    <link href="style.css" rel="stylesheet" />
+
+    <title>My Orders | Harvest</title>
+  </head>
+
+  <body>
+    <!-- ==================== ANNOUNCEMENT BAR ==================== -->
+    <div class="announcement">
+      <div class="container">
+        <div class="announcement__inner">
+          <p class="announcement__item announcement__item--start">
+            <i class="fa-solid fa-truck-fast"></i>
+            Free Shipping On Orders Over 500 EGP
+          </p>
+
+          <p class="announcement__item announcement__item--center">
+            <i class="fa-solid fa-leaf"></i>
+            100% Natural Ingredients | Premium Loose Leaf Teas
+          </p>
+
+          <div class="announcement__item announcement__item--end">
+            <a href="index.html#contact" class="announcement__link">
+              <i class="fa-solid fa-location-dot"></i> Store Locator
+            </a>
+
+            <div class="lang" id="lang">
+              <button
+                class="announcement__link lang__btn"
+                type="button"
+                aria-haspopup="true"
+                aria-expanded="false"
+              >
+                <i class="fa-solid fa-globe"></i>
+                <span class="lang__cur">EN</span>
+                <i class="fa-solid fa-chevron-down announcement__chevron"></i>
+              </button>
+
+              <ul class="lang__menu">
+                <li>
+                  <button type="button" class="lang__opt active" data-lang="EN">
+                    English
+                  </button>
+                </li>
+                <li>
+                  <button type="button" class="lang__opt" data-lang="AR">
+                    العربية
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <header class="navbar" id="navbar">
+      <div class="container">
+        <div class="navbar__inner">
+          <!-- Burger (mobile) -->
+          <button
+            class="navbar__icon navbar__burger"
+            type="button"
+            id="openMenu"
+            aria-label="Open menu"
+          >
+            <i class="fa-solid fa-bars"></i>
+          </button>
+
+          <!-- Logo -->
+          <a href="index.html" class="logo" aria-label="Harvest home">
+            <span class="logo__text">HARVEST</span>
+            <span class="logo__tagline">NATURALLY YOURS</span>
+          </a>
+
+          <!-- Desktop nav -->
+          <nav class="navbar__links" aria-label="Main">
+            <a href="index.html" class="navbar__link active">Home</a>
+
+            <div class="navbar__item has-menu">
+              <a href="products.html" class="navbar__link">
+                Shop <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html">All Teas</a>
+                <a href="products.html?cat=black">Black Tea</a>
+                <a href="products.html?cat=green">Green Tea</a>
+                <a href="products.html?cat=prlack">Prlack Tea</a>
+                <a href="products.html?cat=herbal">Herbal Tea</a>
+              </div>
+            </div>
+
+            <div class="navbar__item has-menu">
+              <a href="products.html" class="navbar__link">
+                Category <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html?cat=oolong">Oolong Tea</a>
+                <a href="products.html?cat=floral">Floral Tea</a>
+                <a href="products.html?cat=matcha">Matcha</a>
+                <a href="products.html?cat=spices">Spices &amp; Seeds</a>
+              </div>
+            </div>
+
+            <a href="index.html#best-sellers" class="navbar__link">
+              Best Sellers
+            </a>
+            <a href="index.html#reels" class="navbar__link">Reels</a>
+            <a href="index.html#contact" class="navbar__link">Contact</a>
+            <a href="orders.html" class="navbar__link">My Orders</a>
+          </nav>
+
+          <!-- Actions -->
+          <div class="navbar__actions">
+            <button
+              class="navbar__icon"
+              type="button"
+              id="authBtn"
+              aria-label="Sign in or create account"
+              title="Account"
+            >
+              <i class="fa-regular fa-user"></i>
+              <span class="auth-dot" id="authDot" hidden></span>
+            </button>
+
+            <button
+              class="navbar__icon wishlist"
+              type="button"
+              aria-label="Wishlist"
+              data-open-wl
+            >
+              <i class="fa-regular fa-heart"></i>
+              <span class="cart-badge" id="wlBadge" hidden>0</span>
+            </button>
+
+            <button
+              class="navbar__icon"
+              type="button"
+              id="cartBtn"
+              aria-label="Shopping cart"
+            >
+              <i class="fa-solid fa-bag-shopping"></i>
+              <span class="cart-badge" id="cartBadge">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== MOBILE DRAWER ==================== -->
+    <div class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer__backdrop" data-close-menu></div>
+
+      <aside class="drawer__panel">
+        <div class="drawer__head">
+          <a href="index.html" class="logo" aria-label="Harvest home">
+            <span class="logo__text">HARVEST</span>
+            <span class="logo__tagline">NATURALLY YOURS</span>
+          </a>
+          <button
+            class="navbar__icon"
+            type="button"
+            data-close-menu
+            aria-label="Close menu"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <nav class="drawer__links" aria-label="Mobile">
+          <a href="index.html" class="drawer__link active">Home</a>
+
+          <details class="drawer__group">
+            <summary class="drawer__link">
+              Shop <i class="fa-solid fa-chevron-down"></i>
+            </summary>
+            <div class="drawer__sub">
+              <a href="products.html">All Teas</a>
+              <a href="products.html?cat=black">Black Tea</a>
+              <a href="products.html?cat=green">Green Tea</a>
+              <a href="products.html?cat=prlack">Prlack Tea</a>
+              <a href="products.html?cat=herbal">Herbal Tea</a>
+            </div>
+          </details>
+
+          <details class="drawer__group">
+            <summary class="drawer__link">
+              Category <i class="fa-solid fa-chevron-down"></i>
+            </summary>
+            <div class="drawer__sub">
+              <a href="products.html?cat=oolong">Oolong Tea</a>
+              <a href="products.html?cat=floral">Floral Tea</a>
+              <a href="products.html?cat=matcha">Matcha</a>
+              <a href="products.html?cat=spices">Spices &amp; Seeds</a>
+            </div>
+          </details>
+
+          <a href="index.html#best-sellers" class="drawer__link">
+            Best Sellers
+          </a>
+          <a href="index.html#reels" class="drawer__link">Reels</a>
+          <a href="index.html#contact" class="drawer__link">Contact</a>
+          <a href="orders.html" class="drawer__link">My Orders</a>
+        </nav>
+
+        <div class="drawer__foot">
+          <div class="drawer__lang">
+            <i class="fa-solid fa-globe"></i>
+            <button type="button" class="lang__opt active" data-lang="EN">
+              EN
+            </button>
+            <button type="button" class="lang__opt" data-lang="AR">AR</button>
+          </div>
+          <a href="#" class="drawer__account" data-open-wl>
+            <i class="fa-regular fa-heart"></i> Wishlist
+          </a>
+          <a href="index.html#contact" class="drawer__account">
+            <i class="fa-solid fa-location-dot"></i> Store Locator
+          </a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main>
+      <section class="pagehead">
+        <div class="container">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="index.html">Home</a>
+            <i class="fa-solid fa-angle-right"></i>
+            <span>My Orders</span>
+          </nav>
+          <h1 class="pagehead__title">My Orders</h1>
+        </div>
+      </section>
+
+      <section class="orders-page" aria-label="Order history">
+        <div class="container">
+          <!-- Toolbar: Filter tabs + Search -->
+          <div class="orders-toolbar">
+            <div class="orders-tabs" id="orderStatusTabs" role="tablist">
+              <button
+                type="button"
+                class="orders-tab is-active"
+                data-status="all"
+              >
+                All Orders
+              </button>
+              <button type="button" class="orders-tab" data-status="transit">
+                In Transit
+              </button>
+              <button type="button" class="orders-tab" data-status="processing">
+                Processing
+              </button>
+              <button type="button" class="orders-tab" data-status="delivered">
+                Delivered
+              </button>
+            </div>
+
+            <div class="orders-toolbar__right">
+              <label class="search">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input
+                  type="search"
+                  id="orderSearch"
+                  placeholder="Search by order # or tea name..."
+                />
+              </label>
+              <a href="track.html" class="btn btn--outline btn--sm">
+                <i class="fa-solid fa-location-crosshairs"></i> Track by ID
+              </a>
+            </div>
+          </div>
+
+          <p class="shop__count" id="ordersCount"></p>
+
+          <!-- Orders List -->
+          <div class="orders-list" id="ordersList"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__grid">
+          <div class="site-footer__brand">
+            <a href="index.html" class="logo" aria-label="Harvest home">
+              <span class="logo__text">HARVEST</span>
+              <span class="logo__tagline">NATURALLY YOURS</span>
+            </a>
+
+            <p class="site-footer__tagline">
+              Good tea. Good mood.<br />Good life.
+            </p>
+
+            <div class="site-footer__socials" aria-label="Social media">
+              <a href="#" aria-label="Instagram">
+                <i class="fa-brands fa-instagram"></i>
+              </a>
+              <a href="#" aria-label="Facebook">
+                <i class="fa-brands fa-facebook-f"></i>
+              </a>
+              <a href="#" aria-label="YouTube">
+                <i class="fa-brands fa-youtube"></i>
+              </a>
+            </div>
+          </div>
+
+          <nav class="site-footer__col" aria-label="Shop">
+            <h3 class="site-footer__title">Shop</h3>
+            <ul>
+              <li><a href="products.html">All Teas</a></li>
+              <li><a href="products.html?cat=green">Green Tea</a></li>
+              <li><a href="products.html?cat=black">Black Tea</a></li>
+              <li><a href="products.html?cat=herbal">Herbal Tea</a></li>
+              <li><a href="products.html">Tea Collections</a></li>
+            </ul>
+          </nav>
+
+          <nav class="site-footer__col" aria-label="Customer care">
+            <h3 class="site-footer__title">Customer Care</h3>
+            <ul>
+              <li><a href="cart.html">My Cart</a></li>
+              <li><a href="cart.html#delivery">Shipping &amp; Delivery</a></li>
+              <li><a href="#" data-open-wl>Wishlist</a></li>
+              <li><a href="track.html">Track Order</a></li>
+            </ul>
+          </nav>
+
+          <nav class="site-footer__col" aria-label="Explore">
+            <h3 class="site-footer__title">Explore</h3>
+            <ul>
+              <li><a href="index.html#best-sellers">Best Sellers</a></li>
+              <li><a href="index.html#reels">Reels</a></li>
+              <li><a href="index.html#contact">Contact Us</a></li>
+              <li><a href="orders.html">My Orders</a></li>
+            </ul>
+          </nav>
+        </div>
+
+        <div class="site-footer__bottom">
+          <p>© 2026 Harvest. All Rights Reserved.</p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ==================== AUTH POPUP MODAL ==================== -->
+    <div
+      class="auth-popup"
+      id="authPopup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authPopupTitle"
+      hidden
+    >
+      <div class="auth-popup__backdrop" data-close-auth></div>
+
+      <div class="auth-popup__dialog">
+        <button
+          class="auth-popup__close"
+          type="button"
+          id="closeAuthPopup"
+          data-close-auth
+          aria-label="Close account modal"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div class="auth-popup__head">
+          <div class="logo">
+            <span class="logo__text">HARVEST</span>
+            <span class="logo__tagline">NATURALLY YOURS</span>
+          </div>
+          <p class="auth-popup__eyebrow" id="authPopupEyebrow">
+            Harvest Member Club
+          </p>
+          <h2 class="auth-popup__title" id="authPopupTitle">Welcome Back</h2>
+          <p class="auth-popup__sub" id="authPopupSub">
+            Sign in to access your tea orders, saved blends, and faster
+            checkout.
+          </p>
+        </div>
+
+        <!-- Tabs: Sign In / Create Account -->
+        <div class="auth-tabs" role="tablist" id="authTabs">
+          <button
+            type="button"
+            class="auth-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-auth-tab="login"
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            role="tab"
+            aria-selected="false"
+            data-auth-tab="register"
+          >
+            Create Account
+          </button>
+        </div>
+
+        <!-- Sign In Form -->
+        <form class="auth-form" id="loginForm" novalidate>
+          <div class="auth-field">
+            <label for="loginEmail">Email Address</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="loginPassword">Password</label>
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="loginError" hidden></p>
+
+          <button type="submit" class="btn btn--primary auth-submit">
+            Sign In <i class="fa-solid fa-arrow-right"></i>
+          </button>
+
+          <p class="auth-switch">
+            Don't have an account?
+            <button type="button" data-switch-auth="register">
+              Create one
+            </button>
+          </p>
+        </form>
+
+        <!-- Create Account Form -->
+        <form class="auth-form" id="registerForm" hidden novalidate>
+          <div class="auth-field">
+            <label for="regName">Full Name</label>
+            <input
+              type="text"
+              id="regName"
+              name="name"
+              placeholder="e.g. Sarah Ahmed"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regEmail">Email Address</label>
+            <input
+              type="email"
+              id="regEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPhone">Phone Number</label>
+            <input
+              type="tel"
+              id="regPhone"
+              name="phone"
+              placeholder="+20 100 000 0000"
+              autocomplete="tel"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPassword">Password</label>
+            <input
+              type="password"
+              id="regPassword"
+              name="password"
+              placeholder="At least 6 characters"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="registerError" hidden></p>
+
+          <button type="submit" class="btn btn--primary auth-submit">
+            Create Account <i class="fa-solid fa-user-plus"></i>
+          </button>
+
+          <p class="auth-switch">
+            Already have an account?
+            <button type="button" data-switch-auth="login">Sign In</button>
+          </p>
+        </form>
+
+        <!-- Logged-In Account View -->
+        <div class="auth-profile" id="authProfileBox" hidden>
+          <div class="auth-profile__card">
+            <div class="auth-profile__avatar">
+              <i class="fa-solid fa-leaf"></i>
+            </div>
+            <div>
+              <strong id="authUserName">Member Name</strong>
+              <span id="authUserEmail">you@example.com</span>
+            </div>
+          </div>
+
+          <div class="auth-profile__actions">
+            <a href="orders.html" class="btn btn--primary" data-close-auth>
+              View My Orders <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <button type="button" class="btn btn--outline" id="logoutBtn">
+              <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== WISHLIST PANEL ==================== -->
+    <div class="wl" id="wl" aria-hidden="true">
+      <div class="wl__backdrop" data-close-wl></div>
+      <aside class="wl__panel" role="dialog" aria-label="Wishlist">
+        <div class="wl__head">
+          <h2>Wishlist <small id="wlCount"></small></h2>
+          <button
+            class="navbar__icon"
+            type="button"
+            data-close-wl
+            aria-label="Close wishlist"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="wl__list" id="wlList"></div>
+      </aside>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>

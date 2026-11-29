@@ -98,3 +98,73 @@ window.WANDA_PRODUCTS = [
     bestseller: false,
   },
 ];
+
+// شكل البيانات المتوقع من الـ Backend (GET /api/orders/:code)
+window.WANDA_MOCK_ORDERS = [
+  {
+    code: "WANDA-849201",
+    date: "17/11/2026",
+    recipientName: "David Raoof",
+    phone: "01200000000",
+    address: "15 Tahrir Street, Downtown, Cairo",
+    // القيم الممكنة: "in_preparation" | "shipped" | "in_delivery" | "delivered" | "cancelled"
+    status: "in_delivery",
+    // في حال status === "cancelled" يمكن تمرير سبب الإلغاء/الرفض من الـ Backend
+    cancelReason: "Cancelled by customer / Delivery rejected",
+    items: [
+      {
+        id: "2",
+        name: "Oversize premium cotton hoodie",
+        image: "./assets/img2_1.webp",
+        qty: 1,
+        size: "M",
+        styleLabel: "Style 1",
+        price: 750,
+      },
+    ],
+    total: 750,
+  },
+  {
+    code: "1WFXOFM",
+    date: "20/11/2026",
+    recipientName: "David Raoof",
+    phone: "01200000000",
+    address: "Maadi, Cairo",
+    status: "delivered",
+    cancelledAtStep: "in_delivery",
+    cancelReason: "Order not received / Rejected upon delivery",
+    items: [
+      {
+        id: "1",
+        name: "Wide leg basic sweatpants",
+        image: "./assets/img_1.webp",
+        qty: 1,
+        size: "L",
+        styleLabel: "Style 1",
+        price: 450,
+      },
+    ],
+    total: 450,
+  },
+  {
+    code: "WANDA-900111",
+    date: "22/11/2026",
+    recipientName: "David Raoof",
+    phone: "01200000000",
+    address: "Nasr City, Cairo",
+    status: "cancelled",
+    cancelReason: "Order not received / Rejected upon delivery",
+    items: [
+      {
+        id: "3",
+        name: "Plain cotton shirt",
+        image: "./assets/img_3.webp",
+        qty: 1,
+        size: "M",
+        styleLabel: "Style 1",
+        price: 600,
+      },
+    ],
+    total: 600,
+  },
+];

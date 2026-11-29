@@ -977,6 +977,9 @@ const renderProductCard = (p) => {
 /* =========================
    8. Products catalog & filters (products.html)
 ========================= */
+/* =========================
+   8. Products catalog & filters (products.html)
+========================= */
 (() => {
   const grid = $("#grid");
   if (!grid) return;
@@ -989,6 +992,8 @@ const renderProductCard = (p) => {
   const count = $("#count");
   const empty = $("#empty");
   const filtersBox = $("#filters");
+  const shopStripRow = $("#shopStripRow");
+  const shopStripTitle = $("#shopStripTitle");
   const params = new URLSearchParams(location.search);
 
   const findCatById = (id) => CATEGORIES.find((c) => c.id === id) || null;
@@ -996,7 +1001,22 @@ const renderProductCard = (p) => {
     CATEGORIES.find((c) => (c.subCats || []).some((s) => s.id === subId)) ||
     null;
 
-  // إنشاء حاوية الـ Subcategories داخل الفلاتر وتحديثها لأي قسم رئيسي نشط
+  // صور أو أيقونات اختيارية لدواير الأقسام الرئيسية
+  const categoryCircleImages = {
+    tea: "images/product/1 original tea.webp",
+    herbs: "images/product/4 herbal tea.webp",
+    spices: "images/product/9 clove.webp",
+    powders: "images/product/14 black seeds.webp",
+  };
+
+  const categoryCircleIcons = {
+    tea: "fa-mug-hot",
+    herbs: "fa-leaf",
+    spices: "fa-seedling",
+    powders: "fa-mortar-pestle",
+  };
+
+  // إنشاء حاوية الـ Subcategories داخل الـ Sidebar
   let subBox = $("#subCatBox");
   if (!subBox && filtersBox) {
     subBox = document.createElement("div");
@@ -1024,7 +1044,6 @@ const renderProductCard = (p) => {
     price.value = MAX;
   }
 
-  // يدعم فتح ?cat=tea أو ?cat=black مباشرة
   const rawParam = (params.get("cat") || "").toLowerCase();
   const matchedMainCat = findCatById(rawParam);
   const matchedParentCat = !matchedMainCat ? findCatBySubId(rawParam) : null;
@@ -1041,6 +1060,8 @@ const renderProductCard = (p) => {
     max: MAX,
   };
 
+  let lastStripMode = "";
+
   function getFilteredList() {
     return PRODUCTS.filter((p) => {
       const matchCat = state.cat === "all" || p.cat === state.cat;
@@ -1052,6 +1073,81 @@ const renderProductCard = (p) => {
       const matchSearch = p.name.toLowerCase().includes(state.q);
       return matchCat && matchSub && matchPrice && matchSearch;
     });
+  }
+
+  const circleHTML = ({ kind, value, label, active, disc }) => `
+    <button type="button" class="shop-circle${active ? " is-active" : ""}"
+      data-kind="${kind}" data-value="${value}" aria-pressed="${active}">
+      <span class="shop-circle__disc">${disc}</span>
+      <span class="shop-circle__label">${label}</span>
+    </button>
+  `;
+
+  function renderStrip() {
+    if (!shopStripRow) return;
+    const activeCatObj = findCatById(state.cat);
+    const hasSubCats = Boolean(
+      activeCatObj && (activeCatObj.subCats || []).length,
+    );
+    const mode = state.cat !== "all" && hasSubCats ? "subcats" : "categories";
+    let html = "";
+
+    if (mode === "categories") {
+      if (shopStripTitle) shopStripTitle.textContent = "Categories";
+      html += circleHTML({
+        kind: "cat",
+        value: "all",
+        label: "All",
+        active: state.cat === "all",
+        disc: `<span class="shop-circle__all">All</span>`,
+      });
+
+      CATEGORIES.forEach((c) => {
+        const sample = PRODUCTS.find((p) => p.cat === c.id);
+        const img = categoryCircleImages[c.id] || (sample && sample.image);
+        html += circleHTML({
+          kind: "cat",
+          value: c.id,
+          label: c.name,
+          active: state.cat === c.id,
+          disc: img
+            ? `<img class="shop-circle__img" src="${img}" alt="${c.name}" />`
+            : `<i class="fa-solid ${categoryCircleIcons[c.id] || "fa-leaf"}"></i>`,
+        });
+      });
+    } else {
+      if (shopStripTitle) {
+        shopStripTitle.textContent = `${activeCatObj.name} — Types`;
+      }
+      html += circleHTML({
+        kind: "subcat",
+        value: "all",
+        label: `All ${activeCatObj.name}`,
+        active: state.subCat === "all",
+        disc: `<span class="shop-circle__all">All<br />Types</span>`,
+      });
+
+      (activeCatObj.subCats || []).forEach((sub) => {
+        const sample = PRODUCTS.find(
+          (p) => p.cat === state.cat && p.subCat === sub.id,
+        );
+        html += circleHTML({
+          kind: "subcat",
+          value: sub.id,
+          label: sub.name,
+          active: state.subCat === sub.id,
+          disc: sample?.image
+            ? `<img class="shop-circle__img" src="${sample.image}" alt="${sub.name}" />`
+            : `<span class="shop-circle__text">${sub.name}</span>`,
+        });
+      });
+    }
+
+    shopStripRow.innerHTML = html;
+    if (lastStripMode !== mode) {
+      shopStripRow.scrollLeft = 0;
+      lastStripMode = mode;
+    }
   }
 
   function renderCats() {
@@ -1154,21 +1250,38 @@ const renderProductCard = (p) => {
     if ($("#crumbCat")) $("#crumbCat").textContent = headingName;
     document.title = `${headingName} | Harvest`;
 
+    renderStrip();
     renderCats();
     Store.paintWish();
   }
+
+  const syncCatUrl = () => {
+    const url = new URL(location.href);
+    state.cat === "all"
+      ? url.searchParams.delete("cat")
+      : url.searchParams.set("cat", state.cat);
+    history.replaceState(null, "", url);
+  };
+
+  shopStripRow?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".shop-circle");
+    if (!btn) return;
+    if (btn.dataset.kind === "cat") {
+      state.cat = btn.dataset.value;
+      state.subCat = "all";
+      syncCatUrl();
+    } else if (btn.dataset.kind === "subcat") {
+      state.subCat = btn.dataset.value;
+    }
+    render();
+  });
 
   catList?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-cat]");
     if (!b) return;
     state.cat = b.dataset.cat;
     state.subCat = "all";
-
-    const url = new URL(location.href);
-    state.cat === "all"
-      ? url.searchParams.delete("cat")
-      : url.searchParams.set("cat", state.cat);
-    history.replaceState(null, "", url);
+    syncCatUrl();
     render();
   });
 
@@ -1660,16 +1773,54 @@ const renderProductCard = (p) => {
     if (!S.count()) return S.toast("Your cart is empty", { type: "error" });
     const form = e.target;
     if (!form.checkValidity()) return form.reportValidity();
-    const first = $("#fullName").value.trim().split(" ")[0];
+
+    const snap = totals();
+    const fullName = $("#fullName").value.trim();
+    const first = fullName.split(" ")[0];
+    const phone =
+      form.querySelector('[name="phone"]')?.value?.trim() || "+20 100 000 0000";
+    const address =
+      form.querySelector('[name="address"]')?.value?.trim() || "Cairo, Egypt";
+    const orderId = "HRV-2026-" + Math.floor(1000 + Math.random() * 9000);
+
+    if (window.OrderStore) {
+      window.OrderStore.create({
+        id: orderId,
+        date: new Date().toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        status: "processing",
+        customer: fullName,
+        phone,
+        address,
+        subtotal: snap.sub,
+        shipping: snap.ship,
+        discount: snap.disc,
+        total: snap.total,
+        items: snap.items.map((it) => ({
+          id: it.id,
+          name: it.name,
+          image: it.image,
+          grams: it.grams,
+          price: it.linePrice,
+        })),
+      });
+    }
+
     S.clear();
     coupon = null;
     saveCoupon(null);
     form.querySelector("button[type=submit]").disabled = true;
-    S.toast(`Thank you, ${first}!`, {
-      sub: "Your order has been placed successfully",
-      time: 2400,
+    S.toast(`Order ${orderId} placed!`, {
+      sub: `Thank you, ${first}! Redirecting to tracking...`,
+      time: 2200,
     });
-    setTimeout(() => (location.href = "index.html"), 2400);
+    setTimeout(
+      () => (location.href = `track.html?order=${encodeURIComponent(orderId)}`),
+      2200,
+    );
   });
 
   window.addEventListener("cart:change", render);
@@ -1915,7 +2066,7 @@ const renderProductCard = (p) => {
 })();
 
 /* ======================
-  Shop layout switcher
+  13. Shop layout switcher
   بيغير عدد المنتجات فى الصف، والأيقونات اللى مش ينفع تتعرض على عرض الصفحة بتختفى
 ========================= */
 (() => {
@@ -1978,4 +2129,796 @@ const renderProductCard = (p) => {
   if ("ResizeObserver" in window)
     new ResizeObserver(apply).observe(grid.parentElement);
   apply();
+})();
+
+/* =====================================================================
+   14. Orders History & Order Tracking (orders.html & track.html)
+   ===================================================================== */
+(() => {
+  const ORDERS_KEY = "harvest_tea_orders";
+
+  const SAMPLE_ORDERS = [
+    {
+      id: "HRV-2026-1042",
+      date: "27 Nov 2026",
+      status: "transit",
+      eta: "Tomorrow, 2:00 PM - 6:00 PM",
+      customer: "Ahmed Hassan",
+      phone: "+20 100 234 5678",
+      address: "18 El-Tahrir St, Dokki, Giza",
+      subtotal: 410,
+      shipping: 40,
+      discount: 0,
+      total: 450,
+      items: [
+        {
+          id: "1",
+          name: "Original Ceylon Tea",
+          image: "images/product/1 original tea.webp",
+          grams: 250,
+          price: 300,
+        },
+        {
+          id: "4",
+          name: "Chamomile & Mint Blend",
+          image: "images/product/4 herbal tea.webp",
+          grams: 100,
+          price: 145,
+        },
+      ],
+    },
+    {
+      id: "HRV-2026-1038",
+      date: "19 Nov 2026",
+      status: "delivered",
+      eta: "Delivered on 21 Nov 2026",
+      customer: "Ahmed Hassan",
+      phone: "+20 100 234 5678",
+      address: "18 El-Tahrir St, Dokki, Giza",
+      subtotal: 540,
+      shipping: 0,
+      discount: 54,
+      total: 486,
+      items: [
+        {
+          id: "5",
+          name: "High Mountain Oolong",
+          image: "images/product/5 oolong tea.webp",
+          grams: 200,
+          price: 360,
+        },
+        {
+          id: "8",
+          name: "Ceremonial Matcha",
+          image: "images/product/8 Matcha.webp",
+          grams: 150,
+          price: 202.5,
+        },
+      ],
+    },
+    {
+      id: "HRV-2026-1045",
+      date: "29 Nov 2026",
+      status: "processing",
+      eta: "Estimated within 48 hours",
+      customer: "Ahmed Hassan",
+      phone: "+20 100 234 5678",
+      address: "18 El-Tahrir St, Dokki, Giza",
+      subtotal: 240,
+      shipping: 40,
+      discount: 0,
+      total: 280,
+      items: [
+        {
+          id: "9",
+          name: "Whole Cloves",
+          image: "images/product/9 clove.webp",
+          grams: 100,
+          price: 240,
+        },
+      ],
+    },
+  ];
+
+  function getOrders() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ORDERS_KEY));
+      if (Array.isArray(saved) && saved.length) return saved;
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(SAMPLE_ORDERS));
+      return SAMPLE_ORDERS;
+    } catch (e) {
+      return SAMPLE_ORDERS;
+    }
+  }
+
+  function createOrder(newOrder) {
+    const list = getOrders();
+    list.unshift({
+      eta: "Estimated within 48 hours",
+      ...newOrder,
+    });
+    try {
+      localStorage.setItem(ORDERS_KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  const STATUS_META = {
+    processing: {
+      label: "Processing",
+      icon: "fa-scale-balanced",
+      cls: "order-badge--processing",
+      stepIndex: 1,
+    },
+    transit: {
+      label: "In Transit",
+      icon: "fa-truck-fast",
+      cls: "order-badge--transit",
+      stepIndex: 2,
+    },
+    delivered: {
+      label: "Delivered",
+      icon: "fa-circle-check",
+      cls: "order-badge--delivered",
+      stepIndex: 3,
+    },
+  };
+
+  window.OrderStore = { getAll: getOrders, create: createOrder };
+
+  /* ---------- A. Orders Page (orders.html) ---------- */
+  const ordersListEl = $("#ordersList");
+  if (ordersListEl) {
+    let activeStatus = "all";
+    let searchTerm = "";
+
+    const renderOrders = () => {
+      const all = getOrders();
+      const filtered = all.filter((ord) => {
+        const matchStatus =
+          activeStatus === "all" || ord.status === activeStatus;
+        const q = searchTerm.toLowerCase();
+        const matchQuery =
+          !q ||
+          ord.id.toLowerCase().includes(q) ||
+          ord.items.some((it) => it.name.toLowerCase().includes(q));
+        return matchStatus && matchQuery;
+      });
+
+      if ($("#ordersCount")) {
+        $("#ordersCount").textContent =
+          `${filtered.length} order${filtered.length === 1 ? "" : "s"} found`;
+      }
+
+      if (!filtered.length) {
+        ordersListEl.innerHTML = `
+          <div class="cart-empty">
+            <i class="fa-solid fa-box-open"></i>
+            <h3>No orders found</h3>
+            <p>No orders match your current filter. Start exploring our fresh teas &amp; herbs.</p>
+            <a href="products.html" class="btn btn--primary">Browse Teas</a>
+          </div>
+        `;
+        return;
+      }
+
+      ordersListEl.innerHTML = filtered
+        .map((ord) => {
+          const meta = STATUS_META[ord.status] || STATUS_META.processing;
+          const totalGrams = ord.items.reduce(
+            (sum, i) => sum + Number(i.grams || 0),
+            0,
+          );
+
+          return `
+            <article class="order-card">
+              <div class="order-card__head">
+                <div class="order-card__meta">
+                  <div class="order-card__meta-item">
+                    <span>Order ID</span>
+                    <strong>${ord.id}</strong>
+                  </div>
+                  <div class="order-card__meta-item">
+                    <span>Order Date</span>
+                    <strong>${ord.date}</strong>
+                  </div>
+                  <div class="order-card__meta-item">
+                    <span>Total Weight</span>
+                    <strong>${Store.formatGrams(totalGrams)}</strong>
+                  </div>
+                  <div class="order-card__meta-item">
+                    <span>Total Paid</span>
+                    <strong>${Store.money(ord.total)}</strong>
+                  </div>
+                </div>
+
+                <span class="order-badge ${meta.cls}">
+                  <i class="fa-solid ${meta.icon}"></i> ${meta.label}
+                </span>
+              </div>
+
+              <div class="order-card__items">
+                ${ord.items
+                  .map(
+                    (it) => `
+                  <div class="order-item">
+                    <img src="${it.image}" alt="${it.name}" />
+                    <div class="order-item__info">
+                      <h4><a href="${Store.productUrl(it.id)}">${it.name}</a></h4>
+                      <p>Weight: <strong>${Store.formatGrams(it.grams)}</strong></p>
+                    </div>
+                    <span class="order-item__price">${Store.money(it.price)}</span>
+                  </div>
+                `,
+                  )
+                  .join("")}
+              </div>
+
+              <div class="order-card__foot">
+                <p class="order-card__address">
+                  <i class="fa-solid fa-location-dot"></i>
+                  <span>${ord.address}</span>
+                </p>
+
+                <div class="order-card__actions">
+                  <button
+                    type="button"
+                    class="btn btn--outline btn--sm"
+                    data-reorder="${ord.id}"
+                  >
+                    <i class="fa-solid fa-rotate-right"></i> Reorder
+                  </button>
+                  <a
+                    href="track.html?order=${encodeURIComponent(ord.id)}"
+                    class="btn btn--primary btn--sm"
+                  >
+                    Track Order <i class="fa-solid fa-arrow-right"></i>
+                  </a>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    };
+
+    $("#orderStatusTabs")?.addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-status]");
+      if (!tab) return;
+      activeStatus = tab.dataset.status;
+      $$("#orderStatusTabs .orders-tab").forEach((t) =>
+        t.classList.toggle("is-active", t === tab),
+      );
+      renderOrders();
+    });
+
+    $("#orderSearch")?.addEventListener("input", (e) => {
+      searchTerm = e.target.value.trim();
+      renderOrders();
+    });
+
+    ordersListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-reorder]");
+      if (!btn) return;
+      const ord = getOrders().find((o) => o.id === btn.dataset.reorder);
+      if (!ord) return;
+
+      ord.items.forEach((it) => {
+        if (Store.byId(it.id)) Store.add(it.id, it.grams);
+      });
+
+      Store.toast(`Items from ${ord.id} added to cart`, {
+        sub: "All weights restored to your shopping bag",
+        link: "cart.html",
+        linkText: "View cart",
+      });
+    });
+
+    renderOrders();
+  }
+
+  /* ---------- B. Track Page (track.html) ---------- */
+  const trackResultEl = $("#trackResult");
+  const trackForm = $("#trackForm");
+  const trackInput = $("#trackOrderId");
+  const trackSamples = $("#trackSamples");
+
+  if (trackResultEl && trackForm && trackInput) {
+    const allOrders = getOrders();
+
+    if (trackSamples) {
+      trackSamples.innerHTML =
+        `<span>Quick test orders:</span>` +
+        allOrders
+          .slice(0, 3)
+          .map(
+            (o) =>
+              `<button type="button" class="track-sample-btn" data-sample-id="${o.id}">${o.id}</button>`,
+          )
+          .join("");
+    }
+
+    const renderTracking = (rawId) => {
+      const cleanId = String(rawId || "")
+        .trim()
+        .toUpperCase();
+      if (!cleanId) return;
+
+      trackInput.value = cleanId;
+      const order = getOrders().find((o) => o.id.toUpperCase() === cleanId);
+
+      if (!order) {
+        trackResultEl.innerHTML = `
+          <div class="cart-empty" style="max-width:780px;margin:0 auto;">
+            <i class="fa-solid fa-circle-question"></i>
+            <h3>Order "${cleanId}" not found</h3>
+            <p>Please check the order number in your confirmation message or view your order history.</p>
+            <a href="orders.html" class="btn btn--primary">View My Orders</a>
+          </div>
+        `;
+        return;
+      }
+
+      const meta = STATUS_META[order.status] || STATUS_META.processing;
+      const steps = [
+        {
+          title: "Order Placed",
+          sub: order.date,
+          icon: "fa-receipt",
+        },
+        {
+          title: "Weighed & Packed",
+          sub: "Freshly sealed by gram",
+          icon: "fa-scale-balanced",
+        },
+        {
+          title: "Out for Delivery",
+          sub: "Courier on the way",
+          icon: "fa-truck-fast",
+        },
+        {
+          title: "Delivered",
+          sub: "Enjoy your tea!",
+          icon: "fa-mug-hot",
+        },
+      ];
+
+      trackResultEl.innerHTML = `
+        <div class="track-card">
+          <div class="track-card__top">
+            <div>
+              <small>Tracking Shipment</small>
+              <h3>Order #${order.id}</h3>
+            </div>
+            <div class="track-eta">
+              <span>Status: ${meta.label}</span>
+              <strong>${order.eta || "In Progress"}</strong>
+            </div>
+          </div>
+
+          <div class="track-stepper">
+            ${steps
+              .map((st, idx) => {
+                const isDone = idx <= meta.stepIndex;
+                const isCurrent = idx === meta.stepIndex;
+                return `
+                  <div class="track-step${isDone ? " is-done" : ""}${isCurrent ? " is-current" : ""}">
+                    <div class="track-step__icon">
+                      <i class="fa-solid ${st.icon}"></i>
+                    </div>
+                    <div>
+                      <strong>${st.title}</strong>
+                      <small style="display:block;">${st.sub}</small>
+                    </div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+
+          <div class="track-details">
+            <div class="track-box">
+              <h4>Packed Items</h4>
+              <div class="order-card__items" style="padding:0;">
+                ${order.items
+                  .map(
+                    (it) => `
+                  <div class="order-item">
+                    <img src="${it.image}" alt="${it.name}" />
+                    <div class="order-item__info">
+                      <h4>${it.name}</h4>
+                      <p>Packed weight: <strong>${Store.formatGrams(it.grams)}</strong></p>
+                    </div>
+                    <span class="order-item__price">${Store.money(it.price)}</span>
+                  </div>
+                `,
+                  )
+                  .join("")}
+              </div>
+            </div>
+
+            <div class="track-box">
+              <h4>Delivery Details</h4>
+              <ul class="track-info-list">
+                <li><span>Recipient</span><strong>${order.customer}</strong></li>
+                <li><span>Phone</span><strong>${order.phone}</strong></li>
+                <li><span>Address</span><strong>${order.address}</strong></li>
+                <li><span>Shipping</span><strong>${order.shipping ? Store.money(order.shipping) : "Free"}</strong></li>
+                <li><span>Total</span><strong>${Store.money(order.total)}</strong></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
+    trackForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = trackInput.value.trim();
+      if (!id) return;
+      const url = new URL(location.href);
+      url.searchParams.set("order", id.toUpperCase());
+      history.replaceState(null, "", url);
+      renderTracking(id);
+    });
+
+    trackSamples?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sample-id]");
+      if (!btn) return;
+      renderTracking(btn.dataset.sampleId);
+    });
+
+    const initialOrder =
+      new URLSearchParams(location.search).get("order") || allOrders[0]?.id;
+    if (initialOrder) renderTracking(initialOrder);
+  }
+})();
+
+/* =====================================================================
+   15. Auth Popup Modal (Sign In & Create Account)
+   ===================================================================== */
+(() => {
+  const USERS_KEY = "harvest_tea_users";
+  const SESSION_KEY = "harvest_tea_current_user";
+
+  const injectAuthPopupIfMissing = () => {
+    if (document.getElementById("authPopup")) return;
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div class="auth-popup" id="authPopup" role="dialog" aria-modal="true" aria-labelledby="authPopupTitle" hidden>
+        <div class="auth-popup__backdrop" data-close-auth></div>
+        <div class="auth-popup__dialog">
+          <button class="auth-popup__close" type="button" id="closeAuthPopup" data-close-auth aria-label="Close account modal">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+
+          <div class="auth-popup__head">
+            <div class="logo">
+              <span class="logo__text">HARVEST</span>
+              <span class="logo__tagline">NATURALLY YOURS</span>
+            </div>
+            <p class="auth-popup__eyebrow" id="authPopupEyebrow">Harvest Member Club</p>
+            <h2 class="auth-popup__title" id="authPopupTitle">Welcome Back</h2>
+            <p class="auth-popup__sub" id="authPopupSub">Sign in to access your tea orders, saved blends, and faster checkout.</p>
+          </div>
+
+          <div class="auth-tabs" role="tablist" id="authTabs">
+            <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-auth-tab="login">Sign In</button>
+            <button type="button" class="auth-tab" role="tab" aria-selected="false" data-auth-tab="register">Create Account</button>
+          </div>
+
+          <form class="auth-form" id="loginForm" novalidate>
+            <div class="auth-field">
+              <label for="loginEmail">Email Address</label>
+              <input type="email" id="loginEmail" name="email" placeholder="you@example.com" autocomplete="email" required />
+            </div>
+            <div class="auth-field">
+              <label for="loginPassword">Password</label>
+              <input type="password" id="loginPassword" name="password" placeholder="••••••••" autocomplete="current-password" required />
+            </div>
+            <p class="auth-error" id="loginError" hidden></p>
+            <button type="submit" class="btn btn--primary auth-submit">
+              Sign In <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <p class="auth-switch">
+              Don't have an account?
+              <button type="button" data-switch-auth="register">Create one</button>
+            </p>
+          </form>
+
+          <form class="auth-form" id="registerForm" hidden novalidate>
+            <div class="auth-field">
+              <label for="regName">Full Name</label>
+              <input type="text" id="regName" name="name" placeholder="e.g. Sarah Ahmed" autocomplete="name" required />
+            </div>
+            <div class="auth-field">
+              <label for="regEmail">Email Address</label>
+              <input type="email" id="regEmail" name="email" placeholder="you@example.com" autocomplete="email" required />
+            </div>
+            <div class="auth-field">
+              <label for="regPhone">Phone Number</label>
+              <input type="tel" id="regPhone" name="phone" placeholder="+20 100 000 0000" autocomplete="tel" required />
+            </div>
+            <div class="auth-field">
+              <label for="regPassword">Password</label>
+              <input type="password" id="regPassword" name="password" placeholder="At least 6 characters" autocomplete="new-password" required />
+            </div>
+            <p class="auth-error" id="registerError" hidden></p>
+            <button type="submit" class="btn btn--primary auth-submit">
+              Create Account <i class="fa-solid fa-user-plus"></i>
+            </button>
+            <p class="auth-switch">
+              Already have an account?
+              <button type="button" data-switch-auth="login">Sign In</button>
+            </p>
+          </form>
+
+          <div class="auth-profile" id="authProfileBox" hidden>
+            <div class="auth-profile__card">
+              <div class="auth-profile__avatar"><i class="fa-solid fa-leaf"></i></div>
+              <div>
+                <strong id="authUserName">Member Name</strong>
+                <span id="authUserEmail">you@example.com</span>
+              </div>
+            </div>
+            <div class="auth-profile__actions">
+              <a href="orders.html" class="btn btn--primary" data-close-auth>
+                View My Orders <i class="fa-solid fa-arrow-right"></i>
+              </a>
+              <button type="button" class="btn btn--outline" id="logoutBtn">
+                <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      `,
+    );
+  };
+
+  injectAuthPopupIfMissing();
+
+  const authPopup = $("#authPopup");
+  if (!authPopup) return;
+
+  const authBtn = $("#authBtn");
+  const authDot = $("#authDot");
+  const drawerAuthLabel = $("#drawerAuthLabel");
+  const titleEl = $("#authPopupTitle");
+  const subEl = $("#authPopupSub");
+  const tabsWrap = $("#authTabs");
+  const loginForm = $("#loginForm");
+  const registerForm = $("#registerForm");
+  const profileBox = $("#authProfileBox");
+  const loginError = $("#loginError");
+  const registerError = $("#registerError");
+
+  const readUsers = () => {
+    try {
+      return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  };
+
+  const writeUsers = (users) => {
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {}
+  };
+
+  const getCurrentUser = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    } catch {
+      return null;
+    }
+  };
+
+  const setCurrentUser = (user) => {
+    try {
+      if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch {}
+    syncAuthHeaderUI();
+    syncModalView();
+  };
+
+  const syncAuthHeaderUI = () => {
+    const user = getCurrentUser();
+    if (authDot) authDot.hidden = !user;
+    if (authBtn) {
+      authBtn.title = user
+        ? `Signed in as ${user.name}`
+        : "Sign in or create account";
+    }
+    if (drawerAuthLabel) {
+      drawerAuthLabel.textContent = user ? user.name : "Sign In / Register";
+    }
+  };
+
+  const switchAuthTab = (mode) => {
+    const isRegister = mode === "register";
+    if (loginError) loginError.hidden = true;
+    if (registerError) registerError.hidden = true;
+
+    $$(".auth-tab", tabsWrap).forEach((tab) => {
+      const active = tab.dataset.authTab === mode;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+
+    if (loginForm) loginForm.hidden = isRegister;
+    if (registerForm) registerForm.hidden = !isRegister;
+
+    if (titleEl) {
+      titleEl.textContent = isRegister ? "Create Account" : "Welcome Back";
+    }
+    if (subEl) {
+      subEl.textContent = isRegister
+        ? "Join Harvest to save your favorite loose-leaf blends and track orders."
+        : "Sign in to access your tea orders, saved blends, and faster checkout.";
+    }
+  };
+
+  const syncModalView = () => {
+    const user = getCurrentUser();
+    if (user) {
+      if (tabsWrap) tabsWrap.hidden = true;
+      if (loginForm) loginForm.hidden = true;
+      if (registerForm) registerForm.hidden = true;
+      if (profileBox) profileBox.hidden = false;
+      if (titleEl) titleEl.textContent = "My Account";
+      if (subEl) subEl.textContent = "You are signed in to Harvest.";
+      if ($("#authUserName")) $("#authUserName").textContent = user.name;
+      if ($("#authUserEmail")) $("#authUserEmail").textContent = user.email;
+    } else {
+      if (tabsWrap) tabsWrap.hidden = false;
+      if (profileBox) profileBox.hidden = true;
+      const activeTab =
+        $(".auth-tab.is-active", tabsWrap)?.dataset.authTab || "login";
+      switchAuthTab(activeTab);
+    }
+  };
+
+  const openAuthPopup = (defaultTab = "login") => {
+    syncModalView();
+    if (!getCurrentUser()) switchAuthTab(defaultTab);
+    authPopup.hidden = false;
+    document.body.classList.add("no-scroll");
+    requestAnimationFrame(() => {
+      authPopup.classList.add("is-open");
+    });
+  };
+
+  const closeAuthPopup = () => {
+    if (authPopup.hidden) return;
+    authPopup.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+    setTimeout(() => {
+      if (!authPopup.classList.contains("is-open")) {
+        authPopup.hidden = true;
+      }
+    }, 320);
+  };
+
+  authBtn?.addEventListener("click", () => openAuthPopup("login"));
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-auth]")) {
+      e.preventDefault();
+      openAuthPopup("login");
+    } else if (e.target.closest("[data-close-auth]")) {
+      closeAuthPopup();
+    }
+  });
+
+  tabsWrap?.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-auth-tab]");
+    if (tab) switchAuthTab(tab.dataset.authTab);
+  });
+
+  authPopup.addEventListener("click", (e) => {
+    const sw = e.target.closest("[data-switch-auth]");
+    if (sw) switchAuthTab(sw.dataset.switchAuth);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !authPopup.hidden) closeAuthPopup();
+  });
+
+  loginForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = ($("#loginEmail")?.value || "").trim().toLowerCase();
+    const password = ($("#loginPassword")?.value || "").trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (loginError) {
+        loginError.textContent = "Please enter a valid email address.";
+        loginError.hidden = false;
+      }
+      return;
+    }
+    if (password.length < 4) {
+      if (loginError) {
+        loginError.textContent = "Please enter your password.";
+        loginError.hidden = false;
+      }
+      return;
+    }
+
+    const users = readUsers();
+    const matched = users.find(
+      (u) => u.email.toLowerCase() === email && u.password === password,
+    );
+
+    const session = matched
+      ? { name: matched.name, email: matched.email, phone: matched.phone || "" }
+      : { name: email.split("@")[0] || "Harvest Member", email, phone: "" };
+
+    setCurrentUser(session);
+    loginForm.reset();
+    closeAuthPopup();
+    window.Store?.toast?.(`Welcome back, ${session.name}!`, {
+      sub: "Signed in to your Harvest account",
+    });
+  });
+
+  registerForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = ($("#regName")?.value || "").trim();
+    const email = ($("#regEmail")?.value || "").trim().toLowerCase();
+    const phone = ($("#regPhone")?.value || "").trim();
+    const password = ($("#regPassword")?.value || "").trim();
+
+    if (name.length < 2) {
+      if (registerError) {
+        registerError.textContent = "Please enter your full name.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (registerError) {
+        registerError.textContent = "Please enter a valid email address.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+    if (password.length < 6) {
+      if (registerError) {
+        registerError.textContent = "Password must be at least 6 characters.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+
+    const users = readUsers();
+    const newUser = { name, email, phone, password };
+    const idx = users.findIndex((u) => u.email.toLowerCase() === email);
+    if (idx > -1) users[idx] = newUser;
+    else users.push(newUser);
+    writeUsers(users);
+
+    setCurrentUser({ name, email, phone });
+    registerForm.reset();
+    closeAuthPopup();
+    window.Store?.toast?.(`Welcome to Harvest, ${name}!`, {
+      sub: "Your account has been created",
+    });
+  });
+
+  $("#logoutBtn")?.addEventListener("click", () => {
+    setCurrentUser(null);
+    window.Store?.toast?.("Signed out", {
+      sub: "You have been signed out of your account.",
+    });
+  });
+
+  syncAuthHeaderUI();
+  window.AuthStore = {
+    open: openAuthPopup,
+    close: closeAuthPopup,
+    user: getCurrentUser,
+  };
 })();

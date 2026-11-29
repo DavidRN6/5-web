@@ -426,12 +426,18 @@
             <nav class="catalog-breadcrumb" aria-label="Breadcrumb">
               <a href="index.html">Home</a>
               <span>/</span>
-              <span id="breadcrumbCategory">All Products</span>
+              <span class="catalog-crumbs" id="catalogCrumbs"></span>
             </nav>
             <h1 class="catalog-title" id="catalogTitle">All Products</h1>
           </div>
 
           <div class="catalog-controls">
+            <div
+              class="layout-switch"
+              id="layoutSwitch"
+              role="group"
+              aria-label="Products per row"
+            ></div>
             <span class="catalog-count" id="productsCountLabel"
               >Showing 0 products</span
             >
@@ -447,34 +453,37 @@
           </div>
         </div>
 
-        <!-- Slim Horizontal Brand Strip (shown when a specific category is selected) -->
+        <!-- Category / Brand circles strip -->
         <section
-          class="brand-strip brand-strip--hidden"
-          id="brandStrip"
-          aria-label="Filter by brand"
+          class="shop-strip"
+          id="shopStrip"
+          aria-label="Browse by category or brand"
         >
-          <div class="brand-strip__head">
-            <span class="brand-strip__label" id="brandStripTitle">Brands</span>
-            <button
-              type="button"
-              class="brand-strip__clear"
-              id="clearBrandBtn"
-              hidden
-            >
-              All Brands
-            </button>
-          </div>
-          <div class="brand-strip__list" id="brandStripList">
-            <!-- Slim brand chips/circles injected via script.js -->
-          </div>
+          <h2 class="shop-strip__title" id="shopStripTitle">Categories</h2>
+          <div class="shop-strip__row" id="shopStripRow"></div>
         </section>
 
         <div class="catalog-layout">
+          <!-- Mobile filters toggle -->
+          <button
+            type="button"
+            class="catalog-filter-toggle"
+            id="filterToggle"
+            aria-expanded="false"
+            aria-controls="catalogSidebar"
+          >
+            <i class="fa-solid fa-sliders"></i> Filters
+          </button>
+
           <!-- Sidebar Filters -->
-          <aside class="catalog-sidebar" aria-label="Filters">
+          <aside
+            class="catalog-sidebar"
+            id="catalogSidebar"
+            aria-label="Filters"
+          >
             <div class="filter-group">
               <div class="filter-group__head">
-                <h3>Categories</h3>
+                <h3>Search</h3>
                 <button
                   type="button"
                   class="filter-reset-btn"
@@ -483,47 +492,27 @@
                   Reset
                 </button>
               </div>
-              <div class="filter-pills" id="categoryFilterList">
-                <button type="button" class="filter-pill active" data-cat="all">
-                  All Tech
+              <form class="sidebar-search" id="sidebarSearchForm">
+                <input
+                  type="search"
+                  id="sidebarSearch"
+                  placeholder="Search products…"
+                  autocomplete="off"
+                />
+                <button type="submit" aria-label="Search">
+                  <i class="fa-solid fa-magnifying-glass"></i>
                 </button>
-                <button
-                  type="button"
-                  class="filter-pill"
-                  data-cat="smartphones"
-                >
-                  Smartphones
-                </button>
-                <button type="button" class="filter-pill" data-cat="laptops">
-                  Laptops
-                </button>
-                <button type="button" class="filter-pill" data-cat="tablets">
-                  Tablets
-                </button>
-                <button type="button" class="filter-pill" data-cat="headphones">
-                  Headphones
-                </button>
-                <button
-                  type="button"
-                  class="filter-pill"
-                  data-cat="smartwatches"
-                >
-                  Smartwatches
-                </button>
-                <button type="button" class="filter-pill" data-cat="gaming">
-                  Gaming
-                </button>
-                <button type="button" class="filter-pill" data-cat="cameras">
-                  Cameras
-                </button>
-                <button
-                  type="button"
-                  class="filter-pill"
-                  data-cat="accessories"
-                >
-                  Accessories
-                </button>
-              </div>
+              </form>
+            </div>
+
+            <div class="filter-group">
+              <h3>Categories</h3>
+              <div class="filter-pills" id="categoryFilterList"></div>
+            </div>
+
+            <div class="filter-group">
+              <h3>Brands</h3>
+              <div class="filter-pills" id="brandFilterList"></div>
             </div>
 
             <div class="filter-group">

@@ -15,6 +15,7 @@
   12. Checkout & Orders Logic
   13. Contact Form Logic
   14. Catalog layout switcher
+  15. Order Tracking & Details (Inside orders.html)
 */
 
 (() => {
@@ -707,8 +708,6 @@
   const catalogGrid = $("#catalogGrid");
   const catalogTitle = $("#catalogTitle");
   const catalogCount = $("#catalogCount");
-  const categoryFilters = $("#categoryFilters");
-  const brandFilters = $("#brandFilters");
   const sortSelect = $("#sortSelect");
 
   if (catalogGrid) {
@@ -732,6 +731,263 @@
       shoes: "SHOES",
       bags: "BAGS",
       accessories: "ACCESSORIES",
+    };
+
+    // --- Circles strip (categories <-> brands) ---
+    const shopStripRow = $("#shopStripRow");
+    const shopStripTitle = $("#shopStripTitle");
+    const catalogCrumbs = $("#catalogCrumbs");
+    const catalogSidebar = $("#catalogSidebar");
+    const sidebarCategories = $("#sidebarCategories");
+    const sidebarBrands = $("#sidebarBrands");
+    const sidebarSearch = $("#sidebarSearch");
+    const sidebarSearchForm = $("#sidebarSearchForm");
+    const filterToggle = $("#filterToggle");
+    let lastStripMode = "";
+
+    const categoryNames = {
+      hoodies: "Hoodies",
+      "t-shirts": "T-Shirts & Shirts",
+      jackets: "Jackets",
+      pullover: "Pullovers",
+      pants: "Pants",
+      shoes: "Shoes",
+      bags: "Bags",
+      accessories: "Accessories",
+    };
+
+    const categoryIcons = {
+      hoodies: "fa-shirt",
+      "t-shirts": "fa-shirt",
+      jackets: "fa-shirt",
+      pullover: "fa-shirt",
+      pants: "fa-shirt",
+      shoes: "fa-shoe-prints",
+      bags: "fa-bag-shopping",
+      accessories: "fa-glasses",
+    };
+
+    const categoryImages = {
+      hoodies: "./assets/c1.webp",
+      "t-shirts": "./assets/c3.webp",
+      jackets: "./assets/c4.webp",
+      pullover: "./assets/c5.webp",
+      pants: "./assets/c6.webp",
+      shoes: "./assets/c2.webp",
+      bags: "./assets/c7.webp",
+      accessories: "./assets/c8.webp",
+    };
+
+    const brandLogos = {
+      nike: "./assets/brands/nike.png",
+      adidas: "./assets/brands/adidas.png",
+      puma: "./assets/brands/puma.png",
+      zara: "./assets/brands/zara.png",
+      "new balance": "./assets/brands/new-balance.png",
+      "the north face": "./assets/brands/the-north-face.png",
+      converse: "./assets/brands/converse.png",
+    };
+
+    const titleCase = (str) => str.replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const brandsOfCategory = (cat) => {
+      const seen = [];
+      products.forEach((p) => {
+        if ((p.category || "").toLowerCase() !== cat) return;
+        const b = (p.brand || "").toLowerCase();
+        if (b && !seen.includes(b)) seen.push(b);
+      });
+      return seen;
+    };
+
+    const circleHTML = ({ kind, value, label, active, disc }) => `
+      <button type="button" class="shop-circle${active ? " is-active" : ""}"
+        data-kind="${kind}" data-value="${value}" aria-pressed="${active}">
+        <span class="shop-circle__disc">${disc}</span>
+        <span class="shop-circle__label">${label}</span>
+      </button>`;
+
+    const renderStrip = () => {
+      if (!shopStripRow) return;
+      const mode = currentCategory === "all" ? "categories" : "brands";
+      let html = "";
+
+      if (mode === "categories") {
+        if (shopStripTitle) shopStripTitle.textContent = "Categories";
+        html += circleHTML({
+          kind: "cat",
+          value: "all",
+          label: "All",
+          active: true,
+          disc: `<span class="shop-circle__all">All</span>`,
+        });
+        Object.keys(categoryNames).forEach((cat) => {
+          const sample = products.find(
+            (p) => (p.category || "").toLowerCase() === cat,
+          );
+          const img =
+            categoryImages[cat] || (sample && sample.image && sample.image[0]);
+          html += circleHTML({
+            kind: "cat",
+            value: cat,
+            label: categoryNames[cat],
+            active: false,
+            disc: img
+              ? `<img class="shop-circle__img" src="${img}" alt="${categoryNames[cat]}" />`
+              : `<i class="fa-solid ${categoryIcons[cat] || "fa-shirt"}"></i>`,
+          });
+        });
+      } else {
+        if (shopStripTitle) {
+          shopStripTitle.textContent = `Brands — ${categoryNames[currentCategory] || currentCategory}`;
+        }
+        html += circleHTML({
+          kind: "brand",
+          value: "all",
+          label: "All Brands",
+          active: currentBrand === "all",
+          disc: `<span class="shop-circle__all">All<br />Brands</span>`,
+        });
+        brandsOfCategory(currentCategory).forEach((b) => {
+          const name = titleCase(b);
+          const logo = brandLogos[b];
+          html += circleHTML({
+            kind: "brand",
+            value: b,
+            label: name,
+            active: currentBrand === b,
+            disc: logo
+              ? `<img class="shop-circle__logo" src="${logo}" alt="${name}"
+                  onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'shop-circle__text',textContent:this.alt}))" />`
+              : `<span class="shop-circle__text">${name}</span>`,
+          });
+        });
+      }
+
+      shopStripRow.innerHTML = html;
+      if (lastStripMode !== mode) {
+        shopStripRow.scrollLeft = 0;
+        lastStripMode = mode;
+      }
+    };
+
+    const renderCrumbs = () => {
+      if (!catalogCrumbs) return;
+      const trail = [{ label: "Shop", cat: "all", brand: "all" }];
+      if (currentCategory !== "all") {
+        trail.push({
+          label: categoryNames[currentCategory] || titleCase(currentCategory),
+          cat: currentCategory,
+          brand: "all",
+        });
+      }
+      if (currentBrand !== "all") {
+        trail.push({
+          label: titleCase(currentBrand),
+          cat: currentCategory,
+          brand: currentBrand,
+        });
+      }
+      catalogCrumbs.innerHTML = trail
+        .map((step, i) => {
+          const isLast = i === trail.length - 1;
+          const sep =
+            i > 0
+              ? `<i class="fa-solid fa-chevron-right catalog-crumbs__sep" aria-hidden="true"></i>`
+              : "";
+          const item = isLast
+            ? `<span class="catalog-crumbs__current" aria-current="page">${step.label}</span>`
+            : `<button type="button" class="catalog-crumbs__link" data-cat="${step.cat}" data-brand="${step.brand}">${step.label}</button>`;
+          return sep + item;
+        })
+        .join("");
+    };
+
+    const sidebarItem = ({
+      kind,
+      value,
+      label,
+      count,
+      active,
+      back,
+      child,
+    }) => `
+      <li>
+        <button type="button"
+          class="sidebar-link${active ? " is-active" : ""}${back ? " is-back" : ""}${child ? " is-child" : ""}"
+          data-kind="${kind}" data-value="${value}">
+          ${back ? `<i class="fa-solid fa-arrow-left" aria-hidden="true"></i>` : ""}
+          <span class="sidebar-link__label">${label}</span>
+          ${count != null ? `<span class="sidebar-link__count">${count}</span>` : ""}
+        </button>
+      </li>`;
+
+    const productBrand = (p) => (p.brand || "").toLowerCase();
+    const productCat = (p) => (p.category || "").toLowerCase();
+
+    const renderSidebar = () => {
+      if (sidebarCategories) {
+        let html = sidebarItem({
+          kind: "cat",
+          value: "all",
+          label: "All Categories",
+          count: products.length,
+          active: currentCategory === "all",
+        });
+        Object.keys(categoryNames).forEach((cat) => {
+          html += sidebarItem({
+            kind: "cat",
+            value: cat,
+            label: categoryNames[cat],
+            count: products.filter((p) => productCat(p) === cat).length,
+            active: currentCategory === cat,
+          });
+        });
+        sidebarCategories.innerHTML = html;
+      }
+
+      if (sidebarBrands) {
+        const pool = products.filter(
+          (p) => currentCategory === "all" || productCat(p) === currentCategory,
+        );
+        const brands = [];
+        pool.forEach((p) => {
+          const b = productBrand(p);
+          if (b && !brands.includes(b)) brands.push(b);
+        });
+
+        let html = sidebarItem({
+          kind: "brand",
+          value: "all",
+          label: "All Brands",
+          count: pool.length,
+          active: currentBrand === "all",
+        });
+        brands.forEach((b) => {
+          html += sidebarItem({
+            kind: "brand",
+            value: b,
+            label: titleCase(b),
+            count: pool.filter((p) => productBrand(p) === b).length,
+            active: currentBrand === b,
+          });
+        });
+        sidebarBrands.innerHTML = html;
+      }
+
+      if (sidebarSearch && document.activeElement !== sidebarSearch) {
+        sidebarSearch.value = currentSearch;
+      }
+    };
+
+    const onCategoryChange = () => {
+      if (
+        currentCategory !== "all" &&
+        currentBrand !== "all" &&
+        !brandsOfCategory(currentCategory).includes(currentBrand)
+      ) {
+        currentBrand = "all";
+      }
     };
 
     const syncUrl = () => {
@@ -790,23 +1046,9 @@
         catalogCount.textContent = `Showing ${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
       }
 
-      if (categoryFilters) {
-        $$(".filter-pill", categoryFilters).forEach((pill) => {
-          pill.classList.toggle(
-            "is-active",
-            pill.dataset.cat === currentCategory,
-          );
-        });
-      }
-
-      if (brandFilters) {
-        $$(".filter-pill", brandFilters).forEach((pill) => {
-          pill.classList.toggle(
-            "is-active",
-            pill.dataset.brand === currentBrand,
-          );
-        });
-      }
+      renderStrip();
+      renderCrumbs();
+      renderSidebar();
 
       if (filtered.length === 0) {
         catalogGrid.innerHTML = `
@@ -820,24 +1062,55 @@
       catalogGrid.innerHTML = filtered.map(createProductCard).join("");
     };
 
-    categoryFilters?.addEventListener("click", (e) => {
-      const pill = e.target.closest(".filter-pill");
-      if (!pill) return;
-      currentCategory = pill.dataset.cat;
+    catalogCrumbs?.addEventListener("click", (e) => {
+      const link = e.target.closest(".catalog-crumbs__link");
+      if (!link) return;
+      currentCategory = link.dataset.cat;
+      currentBrand = link.dataset.brand;
       currentSearch = "";
       if (searchInput) searchInput.value = "";
       syncUrl();
       renderCatalog();
     });
 
-    brandFilters?.addEventListener("click", (e) => {
-      const pill = e.target.closest(".filter-pill");
-      if (!pill) return;
-      currentBrand = pill.dataset.brand;
+    const applyFilter = (kind, value) => {
+      if (kind === "cat") {
+        currentCategory = value;
+        onCategoryChange();
+      } else {
+        currentBrand = value;
+      }
       currentSearch = "";
       if (searchInput) searchInput.value = "";
       syncUrl();
       renderCatalog();
+    };
+
+    shopStripRow?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".shop-circle");
+      if (!btn) return;
+      applyFilter(btn.dataset.kind, btn.dataset.value);
+    });
+
+    [sidebarCategories, sidebarBrands].forEach((list) => {
+      list?.addEventListener("click", (e) => {
+        const btn = e.target.closest(".sidebar-link");
+        if (!btn) return;
+        applyFilter(btn.dataset.kind, btn.dataset.value);
+      });
+    });
+
+    sidebarSearch?.addEventListener("input", (e) => {
+      currentSearch = e.target.value.trim().toLowerCase();
+      if (searchInput) searchInput.value = e.target.value;
+      renderCatalog();
+    });
+
+    sidebarSearchForm?.addEventListener("submit", (e) => e.preventDefault());
+
+    filterToggle?.addEventListener("click", () => {
+      const open = catalogSidebar.classList.toggle("is-open");
+      filterToggle.setAttribute("aria-expanded", String(open));
     });
 
     sortSelect?.addEventListener("change", (e) => {
@@ -947,26 +1220,21 @@
 
       if (!imageButton) return;
 
-      // 1. جلب الترتيب الحقيقي للصورة من الـ dataset المضمون
       const imageIndex = Number(imageButton.dataset.imageIndex);
       const primaryImgEl = card.querySelector(".product-card__image--primary");
       const secondaryImgEl = card.querySelector(
         ".product-card__image--secondary",
       );
 
-      // 2. تغيير الصورة الرئيسية فوراً بالصورة المطلوبة بدقة
       if (primaryImgEl && product.image[imageIndex]) {
         primaryImgEl.src = product.image[imageIndex];
       }
 
-      // 3. تحديث الصورة الثانوية لتكون الصورة التالية أو الأولى لضمان عدم حدوث تضارب
       if (secondaryImgEl) {
         const nextImg = product.image[imageIndex + 1] || product.image[0];
         secondaryImgEl.src = nextImg;
       }
 
-      // 4. تمييز الزرار الحالي بأنه المختار (is-selected)
-      card.querySelectorAll(".product-card__color").cache = true;
       card.querySelectorAll(".product-card__color").forEach((button) => {
         const selected = button === imageButton;
         button.classList.toggle("is-selected", selected);
@@ -978,7 +1246,6 @@
   //=======================
   // 12. Checkout & Orders Logic
   //=======================
-  // --- Checkout form & order creation ---
   const checkoutForm = $("#checkoutForm");
   const checkoutItemsList = $("#checkoutItemsList");
 
@@ -1044,64 +1311,6 @@
     });
   }
 
-  // --- عرض الأوردرات في صفحة orders.html ---
-  const ordersContainer = $("#ordersContainer");
-  const ordersCount = $("#ordersCount");
-  if (ordersContainer) {
-    let orders = [];
-    try {
-      orders = JSON.parse(localStorage.getItem("wandaOrders")) || [];
-    } catch {}
-
-    if (ordersCount) {
-      ordersCount.textContent = `You have ${orders.length} ${orders.length === 1 ? "order" : "orders"}`;
-    }
-
-    if (orders.length === 0) {
-      ordersContainer.innerHTML = `
-        <div class="order-empty-state">
-          <i class="fa-solid fa-box-open order-empty-icon"></i>
-          <p>You haven't placed any orders yet.</p>
-        </div>
-      `;
-    } else {
-      ordersContainer.innerHTML = orders
-        .map(
-          (order) => `
-        <div class="order-card">
-          <div class="order-card-header">
-            <span><strong>Order ID:</strong> ${order.id}</span>
-            <span><strong>Date:</strong> ${order.date}</span>
-          </div>
-          <p class="order-info-line"><strong>Recipient:</strong> ${order.name} (${order.phone})</p>
-          <p class="order-info-address"><strong>Address:</strong> ${order.address}</p>
-          <div class="order-items-group">
-            ${order.items
-              .map(
-                (item) => `
-              <div class="checkout-item-row">
-                <img src="${item.image}" alt="${item.name}" class="checkout-item-img" />
-                <div class="checkout-item-details">
-                  <span>${item.name}</span>
-                  <span class="checkout-item-meta">Qty: ${item.qty} &bull; Size: ${item.size}</span>
-                </div>
-                <strong>LE ${item.price * item.qty}</strong>
-              </div>
-            `,
-              )
-              .join("")}
-          </div>
-          <div class="checkout-total-row">
-            <span>Total Paid:</span>
-            <span class="checkout-total-price">LE ${order.total}</span>
-          </div>
-        </div>
-      `,
-        )
-        .join("");
-    }
-  }
-
   //=======================
   // 13. Contact Form Logic
   //=======================
@@ -1112,6 +1321,187 @@
       contactForm.reset();
       showNotification("Your message has been sent! We'll reply soon.");
     });
+  }
+
+  //=======================
+  // 15. Order Tracking & Details (track-order.html)
+  //=======================
+  const ORDER_STEPS = [
+    { key: "in_preparation", label: "In Preparation", icon: "fa-box" },
+    { key: "shipped", label: "Shipped", icon: "fa-people-carry-box" },
+    { key: "in_delivery", label: "In Delivery", icon: "fa-truck" },
+    { key: "delivered", label: "Delivered", icon: "fa-circle-check" },
+  ];
+
+  // نقطة الربط الوحيدة مع الـ Backend مستقبلاً: GET /api/orders/:code
+  const fetchOrderByCode = async (rawCode) => {
+    const code = String(rawCode || "")
+      .trim()
+      .toUpperCase();
+    if (!code) return null;
+
+    let localOrders = [];
+    try {
+      localOrders = JSON.parse(localStorage.getItem("wandaOrders")) || [];
+    } catch {}
+
+    const mockOrders = Array.isArray(window.WANDA_MOCK_ORDERS)
+      ? window.WANDA_MOCK_ORDERS
+      : [];
+
+    const allOrders = [...localOrders, ...mockOrders];
+    return (
+      allOrders.find(
+        (o) =>
+          String(o.code || o.id || "")
+            .trim()
+            .toUpperCase() === code,
+      ) || null
+    );
+  };
+
+  const getCompletedStepIndex = (order) => {
+    const status = String(order.status || "in_preparation").toLowerCase();
+    if (status === "cancelled") {
+      const idx = ORDER_STEPS.findIndex((s) => s.key === order.cancelledAtStep);
+      return idx === -1 ? 0 : idx;
+    }
+    const idx = ORDER_STEPS.findIndex((s) => s.key === status);
+    return idx === -1 ? 0 : idx;
+  };
+
+  const buildStepperHTML = (order) => {
+    const status = String(order.status || "in_preparation").toLowerCase();
+    const isCancelled = status === "cancelled";
+    const completedUntil = getCompletedStepIndex(order);
+
+    let html = `<div class="order-stepper" data-order-status="${status}">`;
+
+    ORDER_STEPS.forEach((step, idx) => {
+      const isDone = idx <= completedUntil;
+      html += `
+        <div class="order-step ${isDone ? "is-done" : ""}" data-step="${step.key}">
+          <span class="order-step__oval">
+            <i class="fa-solid ${step.icon}" aria-hidden="true"></i>
+          </span>
+          <span class="order-step__label">${step.label}</span>
+        </div>
+      `;
+
+      if (idx < ORDER_STEPS.length - 1) {
+        const nextIsDone = idx < completedUntil;
+        const cancelConnector = isCancelled && idx === completedUntil;
+        html += `<span class="order-step__connector ${nextIsDone ? "is-done" : ""} ${cancelConnector ? "is-cancelled" : ""}" aria-hidden="true"></span>`;
+      }
+    });
+
+    // مرحلة الإلغاء / عدم الاستلام تظهر فقط إذا تم رفض أو إلغاء الطلب
+    if (isCancelled) {
+      html += `
+        <span class="order-step__connector is-cancelled" aria-hidden="true"></span>
+        <div class="order-step is-cancelled" data-step="cancelled">
+          <span class="order-step__oval">
+            <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
+          </span>
+          <span class="order-step__label">Cancelled</span>
+        </div>
+      `;
+    }
+
+    html += `</div>`;
+
+    if (isCancelled && order.cancelReason) {
+      html += `<p class="order-cancel-note">${order.cancelReason}</p>`;
+    }
+
+    return html;
+  };
+
+  // التحويل لصفحة track-order.html عند الضغط على Track Order
+  $$("[data-track-redirect]").forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = form.querySelector('input[name="code"]');
+      const code = String(input?.value || "").trim();
+      if (!code) return;
+      window.location.href = `track-order.html?code=${encodeURIComponent(code)}`;
+    });
+  });
+
+  // عرض المحتوى داخل صفحة track-order.html
+  const trackContainer = $("#orderTrackingContent");
+  if (trackContainer) {
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = String(params.get("code") || "").trim();
+      const input = $("#trackOrderInput");
+      if (input && code) input.value = code;
+
+      if (!code) {
+        trackContainer.innerHTML = `
+          <div class="order-empty-state">
+            <i class="fa-solid fa-magnifying-glass order-empty-icon"></i>
+            <p>Enter an order code above to view its tracking status and details.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const order = await fetchOrderByCode(code);
+
+      if (!order) {
+        trackContainer.innerHTML = `
+          <div class="order-empty-state">
+            <i class="fa-solid fa-box-open order-empty-icon"></i>
+            <p>No order found with code <strong>${code}</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const displayCode = order.code || order.id;
+
+      trackContainer.innerHTML = `
+        <h2 class="order-detail-heading">Order #${displayCode}</h2>
+
+        <div class="order-stepper-card">
+          ${buildStepperHTML(order)}
+        </div>
+
+        <div class="order-card" data-order-code="${displayCode}">
+          <div class="order-card-header">
+            <span><strong>Order ID:</strong> ${displayCode}</span>
+            <span><strong>Date:</strong> ${order.date || "-"}</span>
+          </div>
+          <p class="order-info-line">
+            <strong>Recipient:</strong> ${order.recipientName || order.name || "-"} (${order.phone || "-"})
+          </p>
+          <p class="order-info-address">
+            <strong>Address:</strong> ${order.address || "-"}
+          </p>
+          <div class="order-items-group">
+            ${(order.items || [])
+              .map(
+                (item) => `
+              <div class="checkout-item-row">
+                <img src="${item.image}" alt="${item.name}" class="checkout-item-img" />
+                <div class="checkout-item-details">
+                  <span>${item.name}</span>
+                  <span class="checkout-item-meta">Qty: ${item.qty} &bull; Size: ${item.size}${item.styleLabel ? ` &bull; ${item.styleLabel}` : ""}</span>
+                </div>
+                <strong>LE ${item.price * item.qty}</strong>
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+          <div class="checkout-total-row">
+            <span>Total:</span>
+            <span class="checkout-total-price">LE ${order.total}</span>
+          </div>
+        </div>
+      `;
+    })();
   }
 })();
 
@@ -1137,7 +1527,7 @@
   const maxCols = () => {
     const w = window.innerWidth;
     if (w < 600) return 2;
-    const inner = Math.min(w, 1400) - 32;
+    const inner = grid.clientWidth || Math.min(w, 1400) - 32;
     return Math.max(2, Math.min(6, Math.floor((inner + 16) / MIN_CARD)));
   };
 

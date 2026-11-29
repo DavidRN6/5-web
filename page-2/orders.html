@@ -438,6 +438,28 @@
         </div>
       </div>
 
+      <!-- Track Order Search Bar -->
+      <form class="order-track-search" action="track-order.html" method="get">
+        <label for="trackOrderInput" class="order-track-search__label">
+          Track an order by ID
+        </label>
+        <div class="order-track-search__row">
+          <input
+            type="text"
+            id="trackOrderInput"
+            name="code"
+            class="order-track-search__input"
+            placeholder="Enter Order ID (e.g. TN-98421)"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="order-track-search__btn">
+            <span>Search</span>
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          </button>
+        </div>
+      </form>
+
       <!-- Orders List Container (Static Example) -->
       <div class="orders-list">
         <!-- Single Order Card -->

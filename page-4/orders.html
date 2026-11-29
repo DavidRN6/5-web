@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800;1,900&family=Cairo:wght@400;600;700;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+    />
+    <style>
+      html {
+        --bg-from: #2a2c32;
+        --bg-to: #0b0c0e;
+        --accent: #f59e0b;
+        --ink: #ffffff;
+        --ink-inverse: #111111;
+
+        --sec-bg: #0b0c0e;
+        --sec-ink: #ffffff;
+        --sec-accent: #f59e0b;
+        --sec-accent-ink: #111111;
+        --sec-on-accent: #111111;
+        --sec-danger: #ef4444;
+
+        --sec-surface: color-mix(in srgb, var(--sec-ink) 4%, var(--sec-bg));
+        --sec-surface-hover: color-mix(
+          in srgb,
+          var(--sec-ink) 8%,
+          var(--sec-bg)
+        );
+        --sec-border: color-mix(in srgb, var(--sec-ink) 9%, transparent);
+        --sec-muted: color-mix(in srgb, var(--sec-ink) 66%, transparent);
+        --sec-accent-soft: color-mix(
+          in srgb,
+          var(--sec-accent) 12%,
+          transparent
+        );
+        --sec-accent-border: color-mix(
+          in srgb,
+          var(--sec-accent) 45%,
+          transparent
+        );
+      }
+    </style>
+    <link href="style.css" rel="stylesheet" />
+    <title>APEX AUTO — طلباتي</title>
+  </head>
+
+  <body data-theme="carbon" class="catalog-body">
+    <!-- ==================== ANNOUNCEMENT BAR (MARQUEE) ==================== -->
+    <div
+      class="announcement"
+      id="announcementBar"
+      role="region"
+      aria-label="إعلانات وعروض APEX AUTO"
+    >
+      <div class="announcement__track" id="announcementTrack">
+        <!-- المجموعة الأولى -->
+        <div class="announcement__group">
+          <a href="products.html?cat=cars" class="announcement__item">
+            <i class="fa-solid fa-fire"></i>
+            <span>عروض حصرية حتى 20% على السيارات الرياضية والـ SUV</span>
+          </a>
+          <span class="announcement__sep" aria-hidden="true">•</span>
+          <a
+            href="products.html?cat=parts&sub=brakes"
+            class="announcement__item"
+          >
+            <i class="fa-solid fa-wrench"></i>
+            <span>خصم 25% على أطقم الفرامل الرياضية Brembo شامل التركيب</span>
+          </a>
+          <span class="announcement__sep" aria-hidden="true">•</span>
+          <a href="products.html?cat=wheels" class="announcement__item">
+            <i class="fa-solid fa-truck-fast"></i>
+            <span>شحن مجاني على طلبات قطع الغيار والجنوط فوق 15,000 ج.م</span>
+          </a>
+          <span class="announcement__sep" aria-hidden="true">•</span>
+          <a href="#services" class="announcement__item">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>فحص إلكتروني شامل وضمان معتمد على جميع القطع الأصلية</span>
+          </a>
+        </div>
+
+        <!-- نسخة مكررة لاستمرارية الحركة بدون انقطاع -->
+        <div class="announcement__group" aria-hidden="true">
+          <a
+            href="products.html?cat=cars"
+            class="announcement__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-fire"></i>
+            <span>عروض حصرية حتى 20% على السيارات الرياضية والـ SUV</span>
+          </a>
+          <span class="announcement__sep">•</span>
+          <a
+            href="products.html?cat=parts&sub=brakes"
+            class="announcement__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-wrench"></i>
+            <span>خصم 25% على أطقم الفرامل الرياضية Brembo شامل التركيب</span>
+          </a>
+          <span class="announcement__sep">•</span>
+          <a
+            href="products.html?cat=wheels"
+            class="announcement__item"
+            tabindex="-1"
+          >
+            <i class="fa-solid fa-truck-fast"></i>
+            <span>شحن مجاني على طلبات قطع الغيار والجنوط فوق 15,000 ج.م</span>
+          </a>
+          <span class="announcement__sep">•</span>
+          <a href="#services" class="announcement__item" tabindex="-1">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>فحص إلكتروني شامل وضمان معتمد على جميع القطع الأصلية</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== NAVBAR ==================== -->
+    <header class="navbar navbar--solid" id="navbar">
+      <div class="container">
+        <div class="navbar__inner">
+          <!-- Logo -->
+          <a href="index.html" class="logo" aria-label="الرئيسية">
+            APEX<span>AUTO</span>
+          </a>
+
+          <!-- Desktop nav -->
+          <nav class="navbar__links" aria-label="القائمة الرئيسية">
+            <a href="index.html" class="navbar__link">الرئيسية</a>
+
+            <div class="navbar__item has-menu">
+              <a href="#" class="navbar__link">
+                السيارات <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html?cat=cars&sub=sports">سيارات رياضية</a>
+                <a href="products.html?cat=cars&sub=suv">دفع رباعي SUV</a>
+                <a href="products.html?cat=cars&sub=sedan">سيدان فاخرة</a>
+                <a href="products.html?cat=cars&sub=ev">سيارات كهربائية</a>
+              </div>
+            </div>
+
+            <div class="navbar__item has-menu">
+              <a href="#" class="navbar__link">
+                قطع الغيار <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html?cat=parts&sub=engine"
+                  >الموتور والتيربو</a
+                >
+                <a href="products.html?cat=parts&sub=brakes">أنظمة الفرامل</a>
+                <a href="products.html?cat=parts&sub=suspension"
+                  >المساعدين والعفشة</a
+                >
+                <a href="products.html?cat=parts&sub=oils">الفلاتر والزيوت</a>
+              </div>
+            </div>
+
+            <div class="navbar__item has-menu">
+              <a href="#" class="navbar__link">
+                الإطارات والجنوط <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html?cat=wheels&sub=rims">جنوط سبور</a>
+                <a href="products.html?cat=wheels&sub=tires"
+                  >إطارات أداء عالي</a
+                >
+                <a href="products.html?cat=wheels">إكسسوارات العجلات</a>
+              </div>
+            </div>
+
+            <div class="navbar__item has-menu">
+              <a href="#" class="navbar__link navbar__link--hot">
+                عروض الموسم <i class="fa-solid fa-chevron-down"></i>
+              </a>
+              <div class="menu">
+                <a href="products.html?cat=cars">خصومات السيارات</a>
+                <a href="products.html?cat=parts">باقات قطع الغيار</a>
+                <a href="products.html?cat=all">تصفية المخزون</a>
+              </div>
+            </div>
+
+            <a href="orders.html" class="navbar__link">طلباتي</a>
+          </nav>
+
+          <!-- Actions -->
+          <div class="navbar__actions">
+            <button
+              class="navbar__icon"
+              type="button"
+              id="authBtn"
+              aria-label="تسجيل الدخول أو إنشاء حساب"
+              title="حسابي"
+            >
+              <i class="fa-regular fa-user"></i>
+              <span class="auth-dot" id="authDot" hidden></span>
+            </button>
+
+            <button
+              class="navbar__icon"
+              type="button"
+              id="cartBtn"
+              aria-label="سلة المشتريات"
+            >
+              <i class="fa-solid fa-cart-shopping"></i>
+              <span class="cart-badge" id="cartBadge">2</span>
+            </button>
+            <button
+              class="navbar__icon navbar__menu-btn"
+              type="button"
+              id="openMenu"
+              aria-label="فتح القائمة"
+            >
+              <i class="fa-solid fa-bars"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ============ Drawer (للشاشات الصغيرة فقط) ============ -->
+    <div class="drawer" id="drawer" aria-hidden="true">
+      <div class="drawer__backdrop" data-close-menu></div>
+
+      <aside class="drawer__panel">
+        <div class="drawer__head">
+          <a href="#" class="logo" aria-label="الرئيسية">
+            APEX<span>AUTO</span>
+          </a>
+          <button
+            class="navbar__icon"
+            type="button"
+            data-close-menu
+            aria-label="إغلاق القائمة"
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <nav class="drawer__links" aria-label="القائمة الجانبية">
+          <a href="index.html" class="drawer__link">الرئيسية</a>
+
+          <div class="drawer__group">
+            <button
+              class="drawer__link drawer__trigger"
+              type="button"
+              aria-expanded="false"
+            >
+              <span>السيارات</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="drawer__sublist">
+              <a
+                href="products.html?cat=cars&sub=sports"
+                class="drawer__sublink"
+                >سيارات رياضية</a
+              >
+              <a href="products.html?cat=cars&sub=suv" class="drawer__sublink"
+                >دفع رباعي SUV</a
+              >
+              <a href="products.html?cat=cars&sub=sedan" class="drawer__sublink"
+                >سيدان فاخرة</a
+              >
+              <a href="products.html?cat=cars&sub=ev" class="drawer__sublink"
+                >سيارات كهربائية</a
+              >
+            </div>
+          </div>
+
+          <div class="drawer__group">
+            <button
+              class="drawer__link drawer__trigger"
+              type="button"
+              aria-expanded="false"
+            >
+              <span>قطع الغيار</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="drawer__sublist">
+              <a
+                href="products.html?cat=parts&sub=engine"
+                class="drawer__sublink"
+                >الموتور والتيربو</a
+              >
+              <a
+                href="products.html?cat=parts&sub=brakes"
+                class="drawer__sublink"
+                >أنظمة الفرامل</a
+              >
+              <a
+                href="products.html?cat=parts&sub=suspension"
+                class="drawer__sublink"
+                >المساعدين والعفشة</a
+              >
+              <a href="products.html?cat=parts&sub=oils" class="drawer__sublink"
+                >الفلاتر والزيوت</a
+              >
+            </div>
+          </div>
+
+          <div class="drawer__group">
+            <button
+              class="drawer__link drawer__trigger"
+              type="button"
+              aria-expanded="false"
+            >
+              <span>الإطارات والجنوط</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="drawer__sublist">
+              <a
+                href="products.html?cat=wheels&sub=rims"
+                class="drawer__sublink"
+                >جنوط سبور</a
+              >
+              <a
+                href="products.html?cat=wheels&sub=tires"
+                class="drawer__sublink"
+                >إطارات أداء عالي</a
+              >
+              <a href="products.html?cat=wheels" class="drawer__sublink"
+                >إكسسوارات العجلات</a
+              >
+            </div>
+          </div>
+
+          <div class="drawer__group">
+            <button
+              class="drawer__link drawer__trigger drawer__trigger--hot"
+              type="button"
+              aria-expanded="false"
+            >
+              <span>عروض الموسم</span>
+              <i class="fa-solid fa-chevron-down"></i>
+            </button>
+            <div class="drawer__sublist">
+              <a href="products.html?cat=cars" class="drawer__sublink"
+                >خصومات السيارات</a
+              >
+              <a href="products.html?cat=parts" class="drawer__sublink"
+                >باقات قطع الغيار</a
+              >
+              <a href="products.html?cat=all" class="drawer__sublink"
+                >تصفية المخزون</a
+              >
+            </div>
+          </div>
+
+          <a href="orders.html" class="drawer__link">طلباتى</a>
+        </nav>
+
+        <div class="drawer__socials">
+          <a href="#" aria-label="Instagram"
+            ><i class="fa-brands fa-instagram"></i
+          ></a>
+          <a href="#" aria-label="Facebook"
+            ><i class="fa-brands fa-facebook-f"></i
+          ></a>
+          <a href="#" aria-label="YouTube"
+            ><i class="fa-brands fa-youtube"></i
+          ></a>
+          <a href="#" aria-label="WhatsApp"
+            ><i class="fa-brands fa-whatsapp"></i
+          ></a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== ORDERS CONTENT ==================== -->
+    <main class="store-sections catalog-page">
+      <section class="catalog-hero">
+        <div class="container">
+          <div class="catalog-breadcrumb">
+            <a href="index.html">الرئيسية</a>
+            <i class="fa-solid fa-chevron-left"></i>
+            <span>سجل الطلبات</span>
+          </div>
+
+          <!-- نموذج البحث برقم الطلب أو الهاتف -->
+          <form class="track-search-box" id="trackSearchForm">
+            <div class="track-search-box__field">
+              <i class="fa-solid fa-hashtag"></i>
+              <input
+                type="text"
+                id="trackQueryInput"
+                placeholder="أدخل رقم الطلب (مثال: APEX-1042) أو رقم الهاتف..."
+                required
+              />
+            </div>
+            <a href="track.html" class="track-search-box__btn">
+              <span>تتبع الآن</span>
+              <i class="fa-solid fa-location-crosshairs"></i>
+            </a>
+          </form>
+
+          <div class="sec-head">
+            <div>
+              <span class="sec-eyebrow">حسابك ومشترياتك</span>
+              <h1 class="sec-title">سجل الطلبات السابقة والحالية</h1>
+            </div>
+
+            <div class="filter-tabs" id="ordersFilterTabs">
+              <button
+                class="filter-tab is-active"
+                type="button"
+                data-status="all"
+              >
+                الكل
+              </button>
+              <button class="filter-tab" type="button" data-status="active">
+                قيد التنفيذ
+              </button>
+              <button class="filter-tab" type="button" data-status="delivered">
+                تم التسليم
+              </button>
+            </div>
+          </div>
+
+          <!-- قائمة الطلبات -->
+          <div class="orders-list" id="ordersList"></div>
+
+          <!-- حالة عدم وجود طلبات -->
+          <div class="catalog-empty" id="ordersEmpty" hidden>
+            <i class="fa-solid fa-box-open"></i>
+            <h3>لا توجد طلبات مسجلة حالياً</h3>
+            <p>
+              تصفح السيارات وقطع الغيار وأتمم طلبك الأول ليظهر هنا مع إمكانية
+              التتبع اللحظي.
+            </p>
+            <a href="products.html" class="btn-more">
+              <span>تصفح المنتجات</span>
+              <i class="fa-solid fa-arrow-left"></i>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FOOTER ==================== -->
+      <footer class="footer" id="footer">
+        <div class="container">
+          <div class="footer__top">
+            <div class="footer__brand">
+              <a href="index.html" class="logo" aria-label="الرئيسية">
+                APEX<span>AUTO</span>
+              </a>
+              <p class="footer__about">
+                وجهتك المتكاملة للسيارات الرياضية والعملية وقطع الغيار الأصلية
+                وحلول الأداء العالي بجودة مضمونة.
+              </p>
+            </div>
+
+            <div class="footer__col">
+              <h3 class="footer__heading">روابط سريعة</h3>
+              <ul class="footer__list">
+                <li><a href="index.html">الرئيسية والعروض</a></li>
+                <li><a href="products.html">السيارات وقطع الغيار</a></li>
+                <li><a href="orders.html">طلباتي</a></li>
+                <li><a href="track.html">تتبع الطلب</a></li>
+              </ul>
+            </div>
+
+            <div class="footer__col">
+              <h3 class="footer__heading">أبرز الأقسام</h3>
+              <ul class="footer__list">
+                <li>
+                  <a href="products.html?cat=cars">سيارات رياضية و SUV</a>
+                </li>
+                <li>
+                  <a href="products.html?cat=parts&sub=engine"
+                    >الموتور والتيربو</a
+                  >
+                </li>
+                <li>
+                  <a href="products.html?cat=parts&sub=brakes">أنظمة الفرامل</a>
+                </li>
+                <li><a href="products.html?cat=wheels">الجنوط والإطارات</a></li>
+              </ul>
+            </div>
+
+            <div class="footer__col">
+              <h3 class="footer__heading">تواصل معنا</h3>
+              <ul class="footer__contact">
+                <li>
+                  <i class="fa-solid fa-location-dot"></i>
+                  <span>الجيزة — المنطقة الصناعية، مصر</span>
+                </li>
+                <li>
+                  <i class="fa-solid fa-phone"></i>
+                  <span dir="ltr">+20 100 000 0000</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="footer__bottom">
+            <p>© 2026 APEX AUTO. جميع الحقوق محفوظة.</p>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ==================== AUTH POPUP MODAL ==================== -->
+    <div
+      class="auth-modal"
+      id="authModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authModalTitle"
+      hidden
+    >
+      <div class="auth-modal__backdrop" data-close-auth></div>
+
+      <div class="auth-modal__dialog">
+        <button
+          class="auth-modal__close"
+          type="button"
+          id="closeAuthModal"
+          data-close-auth
+          aria-label="إغلاق نافذة الحساب"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div class="auth-modal__head">
+          <div class="logo">APEX<span>AUTO</span></div>
+          <span class="auth-modal__eyebrow" id="authModalEyebrow">
+            <i class="fa-solid fa-shield-halved"></i> بوابة الأعضاء والعملاء
+          </span>
+          <h2 class="auth-modal__title" id="authModalTitle">تسجيل الدخول</h2>
+          <p class="auth-modal__sub" id="authModalSub">
+            سجّل دخولك لمتابعة طلباتك وإدارة مشترياتك بسهولة.
+          </p>
+        </div>
+
+        <!-- Tabs: Login / Register -->
+        <div class="auth-tabs" role="tablist" id="authTabs">
+          <button
+            type="button"
+            class="auth-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-auth-tab="login"
+          >
+            تسجيل الدخول
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            role="tab"
+            aria-selected="false"
+            data-auth-tab="register"
+          >
+            إنشاء حساب
+          </button>
+        </div>
+
+        <!-- Login Form -->
+        <form class="auth-form" id="loginForm" novalidate>
+          <div class="auth-field">
+            <label for="loginEmail">البريد الإلكتروني</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              placeholder="name@example.com"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="loginPassword">كلمة المرور</label>
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              placeholder="••••••••"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="loginError" hidden></p>
+
+          <button type="submit" class="auth-submit">
+            <span>تسجيل الدخول</span>
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+
+          <p class="auth-switch">
+            ليس لديك حساب؟
+            <button type="button" data-switch-auth="register">
+              إنشاء حساب جديد
+            </button>
+          </p>
+        </form>
+
+        <!-- Register Form -->
+        <form class="auth-form" id="registerForm" hidden novalidate>
+          <div class="auth-field">
+            <label for="regName">الاسم بالكامل</label>
+            <input
+              type="text"
+              id="regName"
+              name="name"
+              placeholder="مثال: أحمد محمود"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regEmail">البريد الإلكتروني</label>
+            <input
+              type="email"
+              id="regEmail"
+              name="email"
+              placeholder="name@example.com"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPhone">رقم الهاتف</label>
+            <input
+              type="tel"
+              id="regPhone"
+              name="phone"
+              placeholder="01000000000"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPassword">كلمة المرور</label>
+            <input
+              type="password"
+              id="regPassword"
+              name="password"
+              placeholder="6 أحرف أو أرقام على الأقل"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="registerError" hidden></p>
+
+          <button type="submit" class="auth-submit">
+            <span>إنشاء حساب</span>
+            <i class="fa-solid fa-user-plus"></i>
+          </button>
+
+          <p class="auth-switch">
+            لديك حساب بالفعل؟
+            <button type="button" data-switch-auth="login">تسجيل الدخول</button>
+          </p>
+        </form>
+
+        <!-- Logged-in State -->
+        <div class="auth-profile" id="authProfileBox" hidden>
+          <div class="auth-profile__card">
+            <div class="auth-profile__avatar">
+              <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div>
+              <strong id="authUserName">اسم المستخدم</strong>
+              <span id="authUserEmail">email@example.com</span>
+            </div>
+          </div>
+
+          <div class="auth-profile__actions">
+            <a href="orders.html" class="auth-profile__link" data-close-auth>
+              <i class="fa-solid fa-box"></i>
+              <span>عرض طلباتي</span>
+            </a>
+            <button type="button" class="auth-logout-btn" id="logoutBtn">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span>تسجيل الخروج</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>

@@ -113,7 +113,7 @@
 
             <div class="navbar__item has-menu">
               <a href="products.html" class="navbar__link"
-                >Tea Collections <i class="fa-solid fa-chevron-down"></i
+                >Category <i class="fa-solid fa-chevron-down"></i
               ></a>
               <div class="menu">
                 <a href="products.html?cat=oolong">Oolong Tea</a>
@@ -128,10 +128,22 @@
             >
             <a href="index.html#reels" class="navbar__link">Reels</a>
             <a href="index.html#contact" class="navbar__link">Contact</a>
+            <a href="orders.html" class="navbar__link">My Orders</a>
           </nav>
 
           <!-- Actions -->
           <div class="navbar__actions">
+            <button
+              class="navbar__icon"
+              type="button"
+              id="authBtn"
+              aria-label="Sign in or create account"
+              title="Account"
+            >
+              <i class="fa-regular fa-user"></i>
+              <span class="auth-dot" id="authDot" hidden></span>
+            </button>
+
             <button
               class="navbar__icon wishlist"
               type="button"
@@ -139,7 +151,6 @@
               data-open-wl
             >
               <i class="fa-regular fa-heart"></i>
-
               <span class="cart-badge" id="wlBadge" hidden>0</span>
             </button>
 
@@ -195,7 +206,7 @@
 
           <details class="drawer__group">
             <summary class="drawer__link">
-              Tea Collections <i class="fa-solid fa-chevron-down"></i>
+              Category <i class="fa-solid fa-chevron-down"></i>
             </summary>
             <div class="drawer__sub">
               <a href="products.html?cat=oolong">Oolong Tea</a>
@@ -210,6 +221,7 @@
           >
           <a href="index.html#reels" class="drawer__link">Reels</a>
           <a href="index.html#contact" class="drawer__link">Contact</a>
+          <a href="orders.html" class="drawer__link">My Orders</a>
         </nav>
 
         <div class="drawer__foot">
@@ -415,7 +427,6 @@
     <footer class="site-footer">
       <div class="container">
         <div class="site-footer__grid">
-          <!-- Brand -->
           <div class="site-footer__brand">
             <a href="index.html" class="logo" aria-label="Harvest home">
               <span class="logo__text">HARVEST</span>
@@ -439,7 +450,6 @@
             </div>
           </div>
 
-          <!-- Shop -->
           <nav class="site-footer__col" aria-label="Shop">
             <h3 class="site-footer__title">Shop</h3>
             <ul>
@@ -451,33 +461,218 @@
             </ul>
           </nav>
 
-          <!-- Customer care -->
           <nav class="site-footer__col" aria-label="Customer care">
             <h3 class="site-footer__title">Customer Care</h3>
             <ul>
               <li><a href="cart.html">My Cart</a></li>
               <li><a href="cart.html#delivery">Shipping &amp; Delivery</a></li>
               <li><a href="#" data-open-wl>Wishlist</a></li>
+              <li><a href="track.html">Track Order</a></li>
             </ul>
           </nav>
 
-          <!-- About -->
           <nav class="site-footer__col" aria-label="Explore">
             <h3 class="site-footer__title">Explore</h3>
             <ul>
               <li><a href="index.html#best-sellers">Best Sellers</a></li>
               <li><a href="index.html#reels">Reels</a></li>
               <li><a href="index.html#contact">Contact Us</a></li>
+              <li><a href="orders.html">My Orders</a></li>
             </ul>
           </nav>
         </div>
 
-        <!-- Bottom bar -->
         <div class="site-footer__bottom">
           <p>© 2026 Harvest. All Rights Reserved.</p>
         </div>
       </div>
     </footer>
+
+    <!-- ==================== AUTH POPUP MODAL ==================== -->
+    <div
+      class="auth-popup"
+      id="authPopup"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="authPopupTitle"
+      hidden
+    >
+      <div class="auth-popup__backdrop" data-close-auth></div>
+
+      <div class="auth-popup__dialog">
+        <button
+          class="auth-popup__close"
+          type="button"
+          id="closeAuthPopup"
+          data-close-auth
+          aria-label="Close account modal"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <div class="auth-popup__head">
+          <div class="logo">
+            <span class="logo__text">HARVEST</span>
+            <span class="logo__tagline">NATURALLY YOURS</span>
+          </div>
+          <p class="auth-popup__eyebrow" id="authPopupEyebrow">
+            Harvest Member Club
+          </p>
+          <h2 class="auth-popup__title" id="authPopupTitle">Welcome Back</h2>
+          <p class="auth-popup__sub" id="authPopupSub">
+            Sign in to access your tea orders, saved blends, and faster
+            checkout.
+          </p>
+        </div>
+
+        <!-- Tabs: Sign In / Create Account -->
+        <div class="auth-tabs" role="tablist" id="authTabs">
+          <button
+            type="button"
+            class="auth-tab is-active"
+            role="tab"
+            aria-selected="true"
+            data-auth-tab="login"
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            class="auth-tab"
+            role="tab"
+            aria-selected="false"
+            data-auth-tab="register"
+          >
+            Create Account
+          </button>
+        </div>
+
+        <!-- Sign In Form -->
+        <form class="auth-form" id="loginForm" novalidate>
+          <div class="auth-field">
+            <label for="loginEmail">Email Address</label>
+            <input
+              type="email"
+              id="loginEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="loginPassword">Password</label>
+            <input
+              type="password"
+              id="loginPassword"
+              name="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="loginError" hidden></p>
+
+          <button type="submit" class="btn btn--primary auth-submit">
+            Sign In <i class="fa-solid fa-arrow-right"></i>
+          </button>
+
+          <p class="auth-switch">
+            Don't have an account?
+            <button type="button" data-switch-auth="register">
+              Create one
+            </button>
+          </p>
+        </form>
+
+        <!-- Create Account Form -->
+        <form class="auth-form" id="registerForm" hidden novalidate>
+          <div class="auth-field">
+            <label for="regName">Full Name</label>
+            <input
+              type="text"
+              id="regName"
+              name="name"
+              placeholder="e.g. Sarah Ahmed"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regEmail">Email Address</label>
+            <input
+              type="email"
+              id="regEmail"
+              name="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPhone">Phone Number</label>
+            <input
+              type="tel"
+              id="regPhone"
+              name="phone"
+              placeholder="+20 100 000 0000"
+              autocomplete="tel"
+              required
+            />
+          </div>
+
+          <div class="auth-field">
+            <label for="regPassword">Password</label>
+            <input
+              type="password"
+              id="regPassword"
+              name="password"
+              placeholder="At least 6 characters"
+              autocomplete="new-password"
+              required
+            />
+          </div>
+
+          <p class="auth-error" id="registerError" hidden></p>
+
+          <button type="submit" class="btn btn--primary auth-submit">
+            Create Account <i class="fa-solid fa-user-plus"></i>
+          </button>
+
+          <p class="auth-switch">
+            Already have an account?
+            <button type="button" data-switch-auth="login">Sign In</button>
+          </p>
+        </form>
+
+        <!-- Logged-In Account View -->
+        <div class="auth-profile" id="authProfileBox" hidden>
+          <div class="auth-profile__card">
+            <div class="auth-profile__avatar">
+              <i class="fa-solid fa-leaf"></i>
+            </div>
+            <div>
+              <strong id="authUserName">Member Name</strong>
+              <span id="authUserEmail">you@example.com</span>
+            </div>
+          </div>
+
+          <div class="auth-profile__actions">
+            <a href="orders.html" class="btn btn--primary" data-close-auth>
+              View My Orders <i class="fa-solid fa-arrow-right"></i>
+            </a>
+            <button type="button" class="btn btn--outline" id="logoutBtn">
+              <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== WISHLIST PANEL ==================== -->
     <div class="wl" id="wl" aria-hidden="true">
       <div class="wl__backdrop" data-close-wl></div>

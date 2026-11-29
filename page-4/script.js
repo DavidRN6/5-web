@@ -556,6 +556,83 @@ window.STORE_PRODUCTS = [
     setCheckoutMode(false);
   });
 
+  const ORDERS_STORAGE_KEY = "apex_auto_orders_v1";
+
+  const readOrders = () => {
+    try {
+      const raw = localStorage.getItem(ORDERS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    // طلبات تجريبية افتراضية عند أول زيارة للمتجر
+    const sampleOrders = [
+      {
+        id: "APEX-1042",
+        date: "2026-11-26",
+        statusStep: 2, // 0: مستلم | 1: قيد التجهيز | 2: خرج للتوصيل | 3: تم التسليم
+        customer: {
+          fullName: "كريم سامي",
+          email: "karim@example.com",
+          phone: "01012345678",
+          address: "الشيخ زايد، الحي الرابع، الجيزة",
+        },
+        total: 102500,
+        items: [
+          {
+            id: 2,
+            name: "طقم فرامل Brembo GT 6-Piston",
+            category: "أنظمة الفرامل",
+            price: 38500,
+            image: "images/brembo-kit.png",
+            qty: 1,
+          },
+          {
+            id: 3,
+            name: "طقم جنوط BBS Forged مقاس 20",
+            category: "الجنوط والإطارات",
+            price: 64000,
+            image: "images/forged wheels.png",
+            qty: 1,
+          },
+        ],
+      },
+      {
+        id: "APEX-1019",
+        date: "2026-11-18",
+        statusStep: 3,
+        customer: {
+          fullName: "كريم سامي",
+          email: "karim@example.com",
+          phone: "01012345678",
+          address: "الشيخ زايد، الحي الرابع، الجيزة",
+        },
+        total: 52000,
+        items: [
+          {
+            id: 4,
+            name: "شاحن تيربو Garrett G30-770",
+            category: "الموتور والتيربو",
+            price: 52000,
+            image: "images/turbo-kit.png",
+            qty: 1,
+          },
+        ],
+      },
+    ];
+    try {
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(sampleOrders));
+    } catch {}
+    return sampleOrders;
+  };
+
+  window.StoreOrders = {
+    all: readOrders,
+    save(orders) {
+      try {
+        localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+      } catch {}
+    },
+  };
+
   checkoutForm?.addEventListener("submit", (e) => {
     e.preventDefault();
 
@@ -589,18 +666,25 @@ window.STORE_PRODUCTS = [
       return showCheckoutError("من فضلك أدخل العنوان بالتفصيل.", addressInput);
     }
 
-    const totalPaid = formatPrice(getSubtotal());
+    const orderId = `APEX-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newOrder = {
+      id: orderId,
+      date: new Date().toISOString().slice(0, 10),
+      statusStep: 1,
+      customer: { fullName, email, phone, address },
+      total: getSubtotal(),
+      items: cart.map((item) => ({ ...item })),
+    };
+
+    const existingOrders = window.StoreOrders.all();
+    existingOrders.unshift(newOrder);
+    window.StoreOrders.save(existingOrders);
+
     checkoutForm.reset();
     clearCart();
     closeCart();
 
-    showNotification(
-      `شكراً ${fullName}، تم استلام طلبك (${totalPaid}) وسيتم التوصيل إلى (${address}).`,
-      {
-        title: "تم إرسال طلبك بنجاح",
-        showCartBtn: false,
-      },
-    );
+    window.location.href = `track.html?order=${encodeURIComponent(orderId)}`;
   });
 
   toastOpenBtn?.addEventListener("click", () => {
@@ -1812,4 +1896,616 @@ window.STORE_PRODUCTS = [
       }
     });
   }
+})();
+
+/* =====================================================================
+   9. Orders History & Order Tracking (orders.html & track.html)
+   ===================================================================== */
+(() => {
+  const STATUS_STEPS = [
+    {
+      title: "تم استلام الطلب",
+      desc: "تم تأكيد بيانات طلبك بنجاح وجاري مراجعة القطع.",
+      icon: "fa-clipboard-check",
+    },
+    {
+      title: "قيد التجهيز والفحص",
+      desc: "فحص المطابقة الفنية وتغليف المنتجات في مستودع APEX AUTO.",
+      icon: "fa-gears",
+    },
+    {
+      title: "خرج للتوصيل",
+      desc: "الشحنة مع مندوب التوصيل في طريقها إلى عنوانك.",
+      icon: "fa-truck-fast",
+    },
+    {
+      title: "تم التسليم",
+      desc: "تم تسليم الطلب بنجاح وتفعيل الضمان المعتمد.",
+      icon: "fa-circle-check",
+    },
+  ];
+
+  /* ---------- A. Orders Page (orders.html) ---------- */
+  const ordersListEl = $("#ordersList");
+  if (ordersListEl) {
+    const ordersEmptyEl = $("#ordersEmpty");
+    const filterTabs = $("#ordersFilterTabs");
+    let filterMode = "all";
+
+    const renderOrders = () => {
+      const allOrders = window.StoreOrders?.all?.() || [];
+      const filtered = allOrders.filter((o) => {
+        if (filterMode === "active") return o.statusStep < 3;
+        if (filterMode === "delivered") return o.statusStep >= 3;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        ordersListEl.innerHTML = "";
+        if (ordersEmptyEl) ordersEmptyEl.hidden = false;
+        return;
+      }
+
+      if (ordersEmptyEl) ordersEmptyEl.hidden = true;
+      ordersListEl.innerHTML = filtered
+        .map((order) => {
+          const stepInfo = STATUS_STEPS[order.statusStep] || STATUS_STEPS[0];
+          const isDelivered = order.statusStep >= 3;
+          return `
+            <article class="order-card">
+              <div class="order-card__head">
+                <div class="order-card__meta">
+                  <span class="order-card__id">#${order.id}</span>
+                  <span class="order-card__date">
+                    <i class="fa-regular fa-calendar"></i> ${order.date}
+                  </span>
+                </div>
+                <span class="order-status-badge${isDelivered ? " is-delivered" : ""}">
+                  <i class="fa-solid ${stepInfo.icon}"></i>
+                  <span>${stepInfo.title}</span>
+                </span>
+              </div>
+
+              <div class="order-card__items">
+                ${order.items
+                  .map(
+                    (item) => `
+                    <div class="order-mini-item">
+                      <img src="${item.image}" alt="${item.name}" loading="lazy" />
+                      <div class="order-mini-item__info">
+                        <div class="order-mini-item__name">${item.name}</div>
+                        <span class="order-mini-item__sub">
+                          الكمية: ${item.qty} × ${formatPrice(item.price)}
+                        </span>
+                      </div>
+                    </div>`,
+                  )
+                  .join("")}
+              </div>
+
+              <div class="order-card__foot">
+                <div class="order-card__total">
+                  إجمالي الطلب: <strong>${formatPrice(order.total)}</strong>
+                </div>
+                <div class="order-card__actions">
+                  <a href="track.html?order=${encodeURIComponent(order.id)}" class="order-btn-track">
+                    <i class="fa-solid fa-location-crosshairs"></i>
+                    <span>تتبع الشحنة</span>
+                  </a>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    };
+
+    filterTabs?.addEventListener("click", (e) => {
+      const tab = e.target.closest(".filter-tab");
+      if (!tab) return;
+      filterMode = tab.dataset.status;
+      $$(".filter-tab", filterTabs).forEach((b) =>
+        b.classList.toggle("is-active", b === tab),
+      );
+      renderOrders();
+    });
+
+    renderOrders();
+  }
+
+  /* ---------- B. Track Page (track.html) ---------- */
+  const trackResultWrap = $("#trackResultWrap");
+  if (trackResultWrap) {
+    const trackForm = $("#trackSearchForm");
+    const trackInput = $("#trackQueryInput");
+    const quickWrap = $("#trackQuickOrders");
+    const allOrders = window.StoreOrders?.all?.() || [];
+
+    if (quickWrap && allOrders.length) {
+      quickWrap.innerHTML = `
+        <span class="track-quick__label">طلباتك الأخيرة:</span>
+        ${allOrders
+          .slice(0, 4)
+          .map(
+            (o) => `
+            <button type="button" class="filter-tab" data-quick-order="${o.id}">
+              ${o.id}
+            </button>`,
+          )
+          .join("")}
+      `;
+
+      quickWrap.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-quick-order]");
+        if (!btn) return;
+        const id = btn.dataset.quickOrder;
+        if (trackInput) trackInput.value = id;
+        searchAndRenderOrder(id);
+      });
+    }
+
+    const searchAndRenderOrder = (rawQuery) => {
+      const q = String(rawQuery || "")
+        .trim()
+        .replace(/^#/, "")
+        .toLowerCase();
+      if (!q) return;
+
+      const orders = window.StoreOrders?.all?.() || [];
+      const found = orders.find(
+        (o) =>
+          o.id.toLowerCase() === q ||
+          (o.customer?.phone || "").replace(/\s+/g, "").includes(q),
+      );
+
+      const url = new URL(window.location.href);
+      url.searchParams.set("order", rawQuery.trim());
+      window.history.replaceState({}, "", url);
+
+      if (!found) {
+        trackResultWrap.innerHTML = `
+          <div class="catalog-empty">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <h3>لم يتم العثور على طلب مطابق</h3>
+            <p>تأكد من كتابة رقم الطلب بشكل صحيح (مثال: APEX-1042) أو رقم الهاتف المسجل.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const currentStep = Number(found.statusStep) || 0;
+      const stepInfo = STATUS_STEPS[currentStep] || STATUS_STEPS[0];
+
+      trackResultWrap.innerHTML = `
+        <div class="track-card">
+          <div class="track-card__top">
+            <div>
+              <span class="sec-eyebrow">تفاصيل الشحنة</span>
+              <h2 class="sec-title" style="font-size: 1.65rem;">طلب رقم #${found.id}</h2>
+            </div>
+            <span class="order-status-badge${currentStep >= 3 ? " is-delivered" : ""}">
+              <i class="fa-solid ${stepInfo.icon}"></i>
+              <span>${stepInfo.title}</span>
+            </span>
+          </div>
+
+          <div class="track-steps">
+            ${STATUS_STEPS.map((st, idx) => {
+              const cls =
+                idx < currentStep
+                  ? "is-done"
+                  : idx === currentStep
+                    ? "is-current"
+                    : "";
+              return `
+                <div class="track-step ${cls}">
+                  <div class="track-step__icon">
+                    <i class="fa-solid ${st.icon}"></i>
+                  </div>
+                  <h3 class="track-step__title">${st.title}</h3>
+                  <p class="track-step__desc">${st.desc}</p>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="track-details-grid">
+            <div class="track-detail-box">
+              <span>اسم المستلم</span>
+              <strong>${found.customer?.fullName || "—"}</strong>
+            </div>
+            <div class="track-detail-box">
+              <span>رقم الهاتف</span>
+              <strong dir="ltr" style="text-align: right;">${found.customer?.phone || "—"}</strong>
+            </div>
+            <div class="track-detail-box">
+              <span>عنوان التوصيل</span>
+              <strong>${found.customer?.address || "—"}</strong>
+            </div>
+            <div class="track-detail-box">
+              <span>إجمالي الفاتورة</span>
+              <strong style="color: var(--sec-accent);">${formatPrice(found.total)}</strong>
+            </div>
+          </div>
+
+          <div class="order-card__items" style="padding: 0;">
+            ${found.items
+              .map(
+                (item) => `
+                <div class="order-mini-item">
+                  <img src="${item.image}" alt="${item.name}" loading="lazy" />
+                  <div class="order-mini-item__info">
+                    <div class="order-mini-item__name">${item.name}</div>
+                    <span class="order-mini-item__sub">
+                      الكمية: ${item.qty} × ${formatPrice(item.price)}
+                    </span>
+                  </div>
+                </div>`,
+              )
+              .join("")}
+          </div>
+        </div>
+      `;
+    };
+
+    trackForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (trackInput) searchAndRenderOrder(trackInput.value);
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const initialOrder = params.get("order") || allOrders[0]?.id;
+    if (initialOrder) {
+      if (trackInput) trackInput.value = initialOrder;
+      searchAndRenderOrder(initialOrder);
+    }
+  }
+})();
+
+/* =====================================================================
+   10. Auth Popup Modal (Login & Create Account)
+   ===================================================================== */
+(() => {
+  const USERS_KEY = "apex_auto_users_v1";
+  const SESSION_KEY = "apex_auto_current_user_v1";
+
+  const injectAuthModalIfMissing = () => {
+    if (document.getElementById("authModal")) return;
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `
+      <div class="auth-modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" hidden>
+        <div class="auth-modal__backdrop" data-close-auth></div>
+        <div class="auth-modal__dialog">
+          <button class="auth-modal__close" type="button" id="closeAuthModal" data-close-auth aria-label="إغلاق نافذة الحساب">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+
+          <div class="auth-modal__head">
+            <div class="logo">APEX<span>AUTO</span></div>
+            <span class="auth-modal__eyebrow"><i class="fa-solid fa-shield-halved"></i> بوابة الأعضاء والعملاء</span>
+            <h2 class="auth-modal__title" id="authModalTitle">تسجيل الدخول</h2>
+            <p class="auth-modal__sub" id="authModalSub">سجّل دخولك لمتابعة طلباتك وإدارة مشترياتك بسهولة.</p>
+          </div>
+
+          <div class="auth-tabs" role="tablist" id="authTabs">
+            <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-auth-tab="login">تسجيل الدخول</button>
+            <button type="button" class="auth-tab" role="tab" aria-selected="false" data-auth-tab="register">إنشاء حساب</button>
+          </div>
+
+          <form class="auth-form" id="loginForm" novalidate>
+            <div class="auth-field">
+              <label for="loginEmail">البريد الإلكتروني</label>
+              <input type="email" id="loginEmail" name="email" placeholder="name@example.com" required />
+            </div>
+            <div class="auth-field">
+              <label for="loginPassword">كلمة المرور</label>
+              <input type="password" id="loginPassword" name="password" placeholder="••••••••" required />
+            </div>
+            <p class="auth-error" id="loginError" hidden></p>
+            <button type="submit" class="auth-submit">
+              <span>تسجيل الدخول</span>
+              <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <p class="auth-switch">
+              ليس لديك حساب؟
+              <button type="button" data-switch-auth="register">إنشاء حساب جديد</button>
+            </p>
+          </form>
+
+          <form class="auth-form" id="registerForm" hidden novalidate>
+            <div class="auth-field">
+              <label for="regName">الاسم بالكامل</label>
+              <input type="text" id="regName" name="name" placeholder="مثال: أحمد محمود" required />
+            </div>
+            <div class="auth-field">
+              <label for="regEmail">البريد الإلكتروني</label>
+              <input type="email" id="regEmail" name="email" placeholder="name@example.com" required />
+            </div>
+            <div class="auth-field">
+              <label for="regPhone">رقم الهاتف</label>
+              <input type="tel" id="regPhone" name="phone" placeholder="01000000000" required />
+            </div>
+            <div class="auth-field">
+              <label for="regPassword">كلمة المرور</label>
+              <input type="password" id="regPassword" name="password" placeholder="6 أحرف أو أرقام على الأقل" required />
+            </div>
+            <p class="auth-error" id="registerError" hidden></p>
+            <button type="submit" class="auth-submit">
+              <span>إنشاء حساب</span>
+              <i class="fa-solid fa-user-plus"></i>
+            </button>
+            <p class="auth-switch">
+              لديك حساب بالفعل؟
+              <button type="button" data-switch-auth="login">تسجيل الدخول</button>
+            </p>
+          </form>
+
+          <div class="auth-profile" id="authProfileBox" hidden>
+            <div class="auth-profile__card">
+              <div class="auth-profile__avatar"><i class="fa-solid fa-user-check"></i></div>
+              <div>
+                <strong id="authUserName">اسم المستخدم</strong>
+                <span id="authUserEmail">email@example.com</span>
+              </div>
+            </div>
+            <div class="auth-profile__actions">
+              <a href="orders.html" class="auth-profile__link" data-close-auth>
+                <i class="fa-solid fa-box"></i>
+                <span>عرض طلباتي</span>
+              </a>
+              <button type="button" class="auth-logout-btn" id="logoutBtn">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span>تسجيل الخروج</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      `,
+    );
+  };
+
+  injectAuthModalIfMissing();
+
+  const authModal = $("#authModal");
+  if (!authModal) return;
+
+  const authBtn = $("#authBtn");
+  const authDot = $("#authDot");
+  const titleEl = $("#authModalTitle");
+  const subEl = $("#authModalSub");
+  const tabsWrap = $("#authTabs");
+  const loginForm = $("#loginForm");
+  const registerForm = $("#registerForm");
+  const profileBox = $("#authProfileBox");
+  const loginError = $("#loginError");
+  const registerError = $("#registerError");
+
+  const readUsers = () => {
+    try {
+      return JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  };
+
+  const writeUsers = (users) => {
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {}
+  };
+
+  const getCurrentUser = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+    } catch {
+      return null;
+    }
+  };
+
+  const setCurrentUser = (user) => {
+    try {
+      if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch {}
+    syncAuthHeaderUI();
+    syncModalView();
+  };
+
+  const syncAuthHeaderUI = () => {
+    const user = getCurrentUser();
+    if (authDot) authDot.hidden = !user;
+    if (authBtn) {
+      authBtn.title = user
+        ? `مرحباً ${user.name}`
+        : "تسجيل الدخول أو إنشاء حساب";
+    }
+  };
+
+  const switchAuthTab = (mode) => {
+    const isRegister = mode === "register";
+    if (loginError) loginError.hidden = true;
+    if (registerError) registerError.hidden = true;
+
+    $$(".auth-tab", tabsWrap).forEach((tab) => {
+      const active = tab.dataset.authTab === mode;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+
+    if (loginForm) loginForm.hidden = isRegister;
+    if (registerForm) registerForm.hidden = !isRegister;
+
+    if (titleEl) {
+      titleEl.textContent = isRegister ? "إنشاء حساب جديد" : "تسجيل الدخول";
+    }
+    if (subEl) {
+      subEl.textContent = isRegister
+        ? "أنشئ حسابك في APEX AUTO لحفظ بياناتك ومتابعة طلباتك."
+        : "سجّل دخولك لمتابعة طلباتك وإدارة مشترياتك بسهولة.";
+    }
+  };
+
+  const syncModalView = () => {
+    const user = getCurrentUser();
+    if (user) {
+      if (tabsWrap) tabsWrap.hidden = true;
+      if (loginForm) loginForm.hidden = true;
+      if (registerForm) registerForm.hidden = true;
+      if (profileBox) profileBox.hidden = false;
+      if (titleEl) titleEl.textContent = "حسابي";
+      if (subEl) subEl.textContent = "أنت مسجّل الدخول حالياً في APEX AUTO.";
+      if ($("#authUserName")) $("#authUserName").textContent = user.name;
+      if ($("#authUserEmail")) $("#authUserEmail").textContent = user.email;
+    } else {
+      if (tabsWrap) tabsWrap.hidden = false;
+      if (profileBox) profileBox.hidden = true;
+      const activeTab =
+        $(".auth-tab.is-active", tabsWrap)?.dataset.authTab || "login";
+      switchAuthTab(activeTab);
+    }
+  };
+
+  const openAuthModal = (defaultTab = "login") => {
+    syncModalView();
+    if (!getCurrentUser()) switchAuthTab(defaultTab);
+    authModal.hidden = false;
+    document.body.classList.add("no-scroll");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => authModal.classList.add("is-open"));
+    });
+  };
+
+  const closeAuthModal = () => {
+    authModal.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+    setTimeout(() => {
+      if (!authModal.classList.contains("is-open")) {
+        authModal.hidden = true;
+      }
+    }, 300);
+  };
+
+  authBtn?.addEventListener("click", () => openAuthModal("login"));
+
+  $$("[data-close-auth]", authModal).forEach((el) => {
+    el.addEventListener("click", closeAuthModal);
+  });
+
+  tabsWrap?.addEventListener("click", (e) => {
+    const tab = e.target.closest("[data-auth-tab]");
+    if (tab) switchAuthTab(tab.dataset.authTab);
+  });
+
+  authModal.addEventListener("click", (e) => {
+    const sw = e.target.closest("[data-switch-auth]");
+    if (sw) switchAuthTab(sw.dataset.switchAuth);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !authModal.hidden) closeAuthModal();
+  });
+
+  loginForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = ($("#loginEmail")?.value || "").trim().toLowerCase();
+    const password = ($("#loginPassword")?.value || "").trim();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (loginError) {
+        loginError.textContent = "من فضلك أدخل بريد إلكتروني صحيح.";
+        loginError.hidden = false;
+      }
+      return;
+    }
+    if (password.length < 4) {
+      if (loginError) {
+        loginError.textContent = "من فضلك أدخل كلمة المرور.";
+        loginError.hidden = false;
+      }
+      return;
+    }
+
+    const users = readUsers();
+    const matched = users.find(
+      (u) => u.email.toLowerCase() === email && u.password === password,
+    );
+
+    const activeSession = matched
+      ? { name: matched.name, email: matched.email, phone: matched.phone || "" }
+      : {
+          name: email.split("@")[0] || "عميل APEX",
+          email,
+          phone: "",
+        };
+
+    setCurrentUser(activeSession);
+    loginForm.reset();
+    closeAuthModal();
+    window.StoreCart?.notify?.(`أهلاً بك يا ${activeSession.name}`, {
+      title: "تم تسجيل الدخول",
+      showCartBtn: false,
+    });
+  });
+
+  registerForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = ($("#regName")?.value || "").trim();
+    const email = ($("#regEmail")?.value || "").trim().toLowerCase();
+    const phone = ($("#regPhone")?.value || "").trim();
+    const password = ($("#regPassword")?.value || "").trim();
+
+    if (name.length < 2) {
+      if (registerError) {
+        registerError.textContent = "من فضلك أدخل الاسم بالكامل.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (registerError) {
+        registerError.textContent = "من فضلك أدخل بريد إلكتروني صحيح.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+    if (password.length < 6) {
+      if (registerError) {
+        registerError.textContent = "كلمة المرور يجب ألا تقل عن 6 أحرف.";
+        registerError.hidden = false;
+      }
+      return;
+    }
+
+    const users = readUsers();
+    const newUser = { name, email, phone, password };
+    const idx = users.findIndex((u) => u.email.toLowerCase() === email);
+    if (idx > -1) users[idx] = newUser;
+    else users.push(newUser);
+    writeUsers(users);
+
+    setCurrentUser({ name, email, phone });
+    registerForm.reset();
+    closeAuthModal();
+    window.StoreCart?.notify?.(`تم إنشاء حسابك بنجاح، أهلاً ${name}`, {
+      title: "حساب جديد",
+      showCartBtn: false,
+    });
+  });
+
+  $("#logoutBtn")?.addEventListener("click", () => {
+    setCurrentUser(null);
+    window.StoreCart?.notify?.("تم تسجيل الخروج من حسابك.", {
+      title: "تسجيل الخروج",
+      showCartBtn: false,
+    });
+  });
+
+  syncAuthHeaderUI();
+  window.StoreAuth = {
+    open: openAuthModal,
+    close: closeAuthModal,
+    user: getCurrentUser,
+  };
 })();

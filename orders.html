@@ -110,6 +110,30 @@
       </section>
 
       <div class="container orders-page-main">
+        <form class="order-track-box" action="track-order.html" method="get">
+          <label for="trackOrderInput" class="order-track-box__label">
+            Track an order by code
+          </label>
+          <div class="order-track-box__row">
+            <input
+              type="text"
+              id="trackOrderInput"
+              name="code"
+              class="order-track-box__input"
+              placeholder="Enter Order ID (e.g. WANDA-849201 or 1WFXOFM)"
+              autocomplete="off"
+              required
+            />
+            <button type="submit" class="btn order-track-box__btn">
+              <span>Track Order</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </form>
+
+        <!-- نتيجة البحث عن أوردر محدد + خطواته -->
+        <div id="orderSearchResult" class="orders-wrapper" hidden></div>
+
         <div id="ordersContainer" class="orders-wrapper">
           <!-- أوردر ثابت وستاتيك كأن المستخدم قام بطلبه فعلاً -->
           <div class="order-card">
