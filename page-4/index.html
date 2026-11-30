@@ -243,6 +243,18 @@
             <button
               class="navbar__icon"
               type="button"
+              id="searchToggleBtn"
+              aria-label="البحث في المتجر"
+              aria-expanded="false"
+              aria-controls="navSearchBar"
+              title="بحث"
+            >
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+
+            <button
+              class="navbar__icon"
+              type="button"
               id="authBtn"
               aria-label="تسجيل الدخول أو إنشاء حساب"
               title="حسابي"
@@ -269,6 +281,39 @@
               <i class="fa-solid fa-bars"></i>
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- شريط البحث المنسدل -->
+      <div class="nav-search" id="navSearchBar" hidden>
+        <div class="container">
+          <form class="nav-search__form" id="navSearchForm" role="search">
+            <i
+              class="fa-solid fa-magnifying-glass nav-search__ico"
+              aria-hidden="true"
+            ></i>
+            <input
+              type="search"
+              id="navSearchInput"
+              class="nav-search__input"
+              placeholder="ابحث عن سيارة، جنوط، فرامل Brembo، تيربو..."
+              aria-label="كلمة البحث"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="nav-search__clear"
+              id="navSearchClear"
+              aria-label="مسح البحث"
+              hidden
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <button type="submit" class="nav-search__submit">بحث</button>
+          </form>
+
+          <!-- نتائج سريعة أثناء الكتابة في الصفحة الرئيسية -->
+          <div class="nav-search__results" id="navSearchResults" hidden></div>
         </div>
       </div>
     </header>

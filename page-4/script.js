@@ -2509,3 +2509,135 @@ window.STORE_PRODUCTS = [
     user: getCurrentUser,
   };
 })();
+
+/* =====================================================================
+   11. Expandable Navbar Search Bar
+   ===================================================================== */
+(() => {
+  const toggleBtn = $("#searchToggleBtn");
+  const searchBar = $("#navSearchBar");
+  const searchForm = $("#navSearchForm");
+  const searchInput = $("#navSearchInput");
+  const clearBtn = $("#navSearchClear");
+  const resultsBox = $("#navSearchResults");
+
+  if (!toggleBtn || !searchBar || !searchInput) return;
+
+  const isOpen = () => !searchBar.hidden;
+
+  const renderQuickResults = (query) => {
+    if (!resultsBox) return;
+    const q = query.trim().toLowerCase();
+    const list = window.STORE_PRODUCTS || [];
+
+    if (!q || !list.length) {
+      resultsBox.hidden = true;
+      resultsBox.innerHTML = "";
+      return;
+    }
+
+    const matches = list
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.category || "").toLowerCase().includes(q) ||
+          (p.brandLabel || "").toLowerCase().includes(q) ||
+          (p.brand || "").toLowerCase().includes(q),
+      )
+      .slice(0, 5);
+
+    resultsBox.hidden = false;
+
+    if (!matches.length) {
+      resultsBox.innerHTML = `<div class="nav-search__empty">لا توجد نتائج مطابقة لـ "${query.trim()}"</div>`;
+      return;
+    }
+
+    resultsBox.innerHTML = matches
+      .map(
+        (item) => `
+        <a href="product-details.html?id=${item.id}" class="nav-search__item">
+          <img src="${item.image}" alt="${item.name}" loading="lazy" />
+          <div class="nav-search__item-info">
+            <span class="nav-search__item-title">${item.name}</span>
+            <span class="nav-search__item-meta">${item.category}${item.brandLabel ? ` • ${item.brandLabel}` : ""}</span>
+          </div>
+          <span class="nav-search__item-price">${formatPrice(item.price)}</span>
+        </a>
+      `,
+      )
+      .join("");
+  };
+
+  const openSearch = () => {
+    searchBar.hidden = false;
+    toggleBtn.classList.add("is-active");
+    toggleBtn.setAttribute("aria-expanded", "true");
+    setTimeout(() => searchInput.focus(), 40);
+    if (searchInput.value.trim()) renderQuickResults(searchInput.value);
+  };
+
+  const closeSearch = ({ returnFocus = false } = {}) => {
+    if (!isOpen()) return;
+    searchBar.hidden = true;
+    toggleBtn.classList.remove("is-active");
+    toggleBtn.setAttribute("aria-expanded", "false");
+    if (resultsBox) {
+      resultsBox.hidden = true;
+      resultsBox.innerHTML = "";
+    }
+    if (returnFocus) toggleBtn.focus();
+  };
+
+  toggleBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (isOpen()) closeSearch();
+    else openSearch();
+  });
+
+  searchInput.addEventListener("input", () => {
+    const hasVal = searchInput.value.length > 0;
+    if (clearBtn) clearBtn.hidden = !hasVal;
+    renderQuickResults(searchInput.value);
+  });
+
+  clearBtn?.addEventListener("click", () => {
+    searchInput.value = "";
+    clearBtn.hidden = true;
+    renderQuickResults("");
+    searchInput.focus();
+  });
+
+  searchForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = searchInput.value.trim();
+    if (!q) {
+      searchInput.focus();
+      return;
+    }
+    const catalogInput = $("#searchInput");
+    if (catalogInput) {
+      catalogInput.value = q;
+      catalogInput.dispatchEvent(new Event("input", { bubbles: true }));
+      closeSearch();
+    } else {
+      window.location.href = `products.html?search=${encodeURIComponent(q)}`;
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!isOpen()) return;
+    if (
+      !e.target.closest("#navSearchBar") &&
+      !e.target.closest("#searchToggleBtn")
+    ) {
+      closeSearch();
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) {
+      closeSearch({ returnFocus: true });
+    }
+  });
+})();
