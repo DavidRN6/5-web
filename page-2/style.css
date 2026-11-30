@@ -27,6 +27,50 @@
    1. Variables & reset
 ========================= */
 :root {
+  /* drawer search */
+  --drawer-search-bg: color-mix(in srgb, var(--secondary) 4%, var(--light));
+  --drawer-search-border: color-mix(in srgb, var(--secondary) 12%, transparent);
+  --drawer-search-icon: color-mix(in srgb, var(--secondary) 45%, transparent);
+  --drawer-search-text: var(--secondary);
+  --drawer-search-placeholder: color-mix(
+    in srgb,
+    var(--secondary) 45%,
+    transparent
+  );
+
+  /* login popup */
+  --auth-overlay: color-mix(in srgb, var(--secondary) 60%, transparent);
+  --auth-card-bg: var(--light);
+  --auth-shadow: color-mix(in srgb, var(--secondary) 25%, transparent);
+  --auth-title: var(--secondary);
+  --auth-muted: color-mix(in srgb, var(--secondary) 60%, transparent);
+  --auth-label: color-mix(in srgb, var(--secondary) 80%, transparent);
+  --auth-badge-bg: color-mix(in srgb, var(--primary) 10%, var(--light));
+  --auth-badge-icon: var(--primary);
+  --auth-input-bg: var(--light);
+  --auth-input-text: var(--secondary);
+  --auth-input-border: color-mix(in srgb, var(--secondary) 15%, transparent);
+  --auth-input-icon: color-mix(in srgb, var(--secondary) 45%, transparent);
+  --auth-input-placeholder: color-mix(
+    in srgb,
+    var(--secondary) 40%,
+    transparent
+  );
+  --auth-focus: var(--primary);
+  --auth-focus-ring: color-mix(in srgb, var(--primary) 12%, transparent);
+  --auth-close-icon: color-mix(in srgb, var(--secondary) 45%, transparent);
+  --auth-close-hover-bg: color-mix(in srgb, var(--secondary) 6%, transparent);
+  --auth-btn-bg: var(--primary);
+  --auth-btn-bg-hover: color-mix(in srgb, var(--primary) 85%, var(--secondary));
+  --auth-btn-text: var(--light);
+  --auth-btn-shadow: color-mix(in srgb, var(--primary) 35%, transparent);
+  --auth-tabs-bg: color-mix(in srgb, var(--secondary) 6%, var(--light));
+  --auth-tab-text: color-mix(in srgb, var(--secondary) 60%, transparent);
+  --auth-tab-active-bg: var(--light);
+  --auth-tab-active-text: var(--secondary);
+  --auth-tab-shadow: color-mix(in srgb, var(--secondary) 12%, transparent);
+  --auth-error: #dc2626;
+
   /* circles strip */
   --strip-title: var(--secondary);
   --strip-circle-bg: var(--light);
@@ -4398,4 +4442,277 @@ button {
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* =========================
+   19. Drawer search & Login popup
+========================= */
+.drawer__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+  padding: 11px 14px;
+  border: 1px solid var(--drawer-search-border);
+  border-radius: 12px;
+  background: var(--drawer-search-bg);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.drawer__search:focus-within {
+  border-color: var(--auth-focus);
+  box-shadow: 0 0 0 3px var(--auth-focus-ring);
+}
+
+.drawer__search i {
+  font-size: 14px;
+  color: var(--drawer-search-icon);
+}
+
+.drawer__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--drawer-search-text);
+}
+
+.drawer__search input::placeholder {
+  color: var(--drawer-search-placeholder);
+}
+
+.login-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.3s ease,
+    visibility 0.3s ease;
+}
+
+.login-modal:not([hidden]) {
+  opacity: 1;
+  visibility: visible;
+}
+
+.login-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--auth-overlay);
+  backdrop-filter: blur(5px);
+}
+
+.login-modal__card {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 32px 28px 28px;
+  text-align: center;
+  background: var(--auth-card-bg);
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px var(--auth-shadow);
+  transform: translateY(20px);
+  transition: transform 0.3s var(--ease);
+}
+
+.login-modal:not([hidden]) .login-modal__card {
+  transform: translateY(0);
+}
+
+.login-modal__close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  font-size: 18px;
+  border-radius: 10px;
+  color: var(--auth-close-icon);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.login-modal__close:hover {
+  background: var(--auth-close-hover-bg);
+}
+
+.login-modal__badge {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  place-items: center;
+  font-size: 22px;
+  border-radius: 16px;
+  background: var(--auth-badge-bg);
+  color: var(--auth-badge-icon);
+}
+
+.login-modal__title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--auth-title);
+}
+
+.login-modal__desc {
+  margin: 6px 0 22px;
+  font-size: 14px;
+  color: var(--auth-muted);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.login-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-form__group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--auth-label);
+}
+
+.login-form__field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--auth-input-border);
+  border-radius: 12px;
+  background: var(--auth-input-bg);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.login-form__field:focus-within {
+  border-color: var(--auth-focus);
+  box-shadow: 0 0 0 3px var(--auth-focus-ring);
+}
+
+.login-form__field > i {
+  font-size: 14px;
+  color: var(--auth-input-icon);
+}
+
+.login-form__field input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--auth-input-text);
+}
+
+.login-form__field input::placeholder {
+  color: var(--auth-input-placeholder);
+}
+
+.login-form__toggle {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  font-size: 15px;
+  color: var(--auth-input-icon);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.login-form__toggle:hover {
+  color: var(--auth-focus);
+}
+
+.login-form__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--auth-label);
+  cursor: pointer;
+}
+
+.login-form__remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--auth-focus);
+}
+
+.login-form__submit {
+  padding: 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 12px;
+  background: var(--auth-btn-bg);
+  color: var(--auth-btn-text);
+  cursor: pointer;
+  box-shadow: 0 4px 14px var(--auth-btn-shadow);
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+
+.login-form__submit:hover {
+  background: var(--auth-btn-bg-hover);
+  transform: translateY(-2px);
+}
+
+/* Login / Create account tabs */
+.login-modal__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--auth-tabs-bg);
+}
+
+.login-modal__tab {
+  padding: 10px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 9px;
+  color: var(--auth-tab-text);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    box-shadow 0.2s;
+}
+
+.login-modal__tab.active {
+  background: var(--auth-tab-active-bg);
+  color: var(--auth-tab-active-text);
+  box-shadow: 0 1px 4px var(--auth-tab-shadow);
+}
+
+.login-form__error {
+  margin: -4px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--auth-error);
 }

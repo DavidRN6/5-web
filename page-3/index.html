@@ -151,6 +151,40 @@
 
           <!-- Actions -->
           <div class="navbar__actions">
+            <!-- Search (input on wide screens, icon + overlay on medium) -->
+            <form
+              class="navbar__search"
+              id="navSearch"
+              role="search"
+              autocomplete="off"
+            >
+              <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+              <input
+                type="search"
+                id="navSearchInput"
+                placeholder="Search teas..."
+                aria-label="Search products"
+              />
+              <button
+                class="navbar__search-close"
+                type="button"
+                id="navSearchClose"
+                aria-label="Close search"
+              >
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </form>
+
+            <button
+              class="navbar__icon navbar__search-trigger"
+              type="button"
+              id="navSearchTrigger"
+              aria-label="Search"
+              aria-expanded="false"
+            >
+              <i class="fa-solid fa-magnifying-glass"></i>
+            </button>
+
             <button
               class="navbar__icon"
               type="button"
@@ -205,6 +239,21 @@
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
+
+        <form
+          class="drawer__search"
+          id="drawerSearchForm"
+          role="search"
+          autocomplete="off"
+        >
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            type="search"
+            id="drawerSearchInput"
+            placeholder="Search teas..."
+            aria-label="Search products"
+          />
+        </form>
 
         <nav class="drawer__links" aria-label="Mobile">
           <a href="index.html" class="drawer__link active">Home</a>

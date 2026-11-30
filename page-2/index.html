@@ -230,21 +230,13 @@
               />
             </div>
 
-            <!-- Mobile Search Icon -->
-            <button
-              class="navbar__icon navbar__icon--search-mobile"
-              type="button"
-              id="mobileSearchTrigger"
-              aria-label="Search"
-            >
-              <i class="fa-solid fa-magnifying-glass"></i>
-            </button>
-
             <!-- Account -->
             <button
               class="navbar__icon navbar__icon--account"
               type="button"
-              aria-label="Account"
+              aria-label="Log in"
+              aria-haspopup="dialog"
+              data-open-login
             >
               <i class="fa-regular fa-user"></i>
             </button>
@@ -305,6 +297,21 @@
           </button>
         </div>
 
+        <form
+          class="drawer__search"
+          id="drawerSearchForm"
+          role="search"
+          autocomplete="off"
+        >
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input
+            type="search"
+            id="drawerSearchInput"
+            placeholder="Search products..."
+            aria-label="Search products"
+          />
+        </form>
+
         <nav class="drawer__links" aria-label="Mobile">
           <a href="index.html" class="drawer__link active">Home</a>
           <a href="products.html" class="drawer__link">All Tech</a>
@@ -343,8 +350,8 @@
         </nav>
 
         <div class="drawer__foot">
-          <a href="#" class="drawer__account">
-            <i class="fa-regular fa-user"></i> My Account
+          <a href="#" class="drawer__account" data-open-login>
+            <i class="fa-regular fa-user"></i> Log In
           </a>
           <a href="#" class="drawer__account" id="drawerWishlist">
             <i class="fa-regular fa-heart"></i> Wishlist
@@ -1473,6 +1480,187 @@
           </div>
           <button type="submit" class="checkout-form__submit-btn">
             Submit Order
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== LOGIN POPUP MODAL ==================== -->
+    <div
+      class="login-modal"
+      id="loginModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="loginTitle"
+      hidden
+    >
+      <div class="login-modal__backdrop" data-close-login></div>
+      <div class="login-modal__card">
+        <button
+          class="login-modal__close"
+          type="button"
+          data-close-login
+          aria-label="Close login"
+        >
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <span class="login-modal__badge" aria-hidden="true">
+          <i class="fa-regular fa-user"></i>
+        </span>
+        <h2 class="login-modal__title" id="loginTitle">Welcome back</h2>
+        <p class="login-modal__desc" id="loginDesc">
+          Log in to track your orders and check out faster.
+        </p>
+
+        <div class="login-modal__tabs" role="tablist">
+          <button
+            class="login-modal__tab active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            data-auth-tab="login"
+          >
+            Log In
+          </button>
+          <button
+            class="login-modal__tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            data-auth-tab="signup"
+          >
+            Create Account
+          </button>
+        </div>
+
+        <form class="login-form" id="loginForm">
+          <div class="login-form__group">
+            <label for="loginEmail">Email</label>
+            <div class="login-form__field">
+              <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+              <input
+                type="email"
+                id="loginEmail"
+                required
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+            </div>
+          </div>
+
+          <div class="login-form__group">
+            <label for="loginPassword">Password</label>
+            <div class="login-form__field">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <input
+                type="password"
+                id="loginPassword"
+                required
+                minlength="6"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+              />
+              <button
+                class="login-form__toggle"
+                type="button"
+                data-toggle-password
+                aria-label="Show password"
+              >
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <label class="login-form__remember">
+            <input type="checkbox" id="loginRemember" />
+            <span>Remember me</span>
+          </label>
+
+          <button type="submit" class="login-form__submit">Log In</button>
+        </form>
+
+        <form class="login-form" id="signupForm" hidden>
+          <div class="login-form__group">
+            <label for="signupName">Full Name</label>
+            <div class="login-form__field">
+              <i class="fa-regular fa-user" aria-hidden="true"></i>
+              <input
+                type="text"
+                id="signupName"
+                required
+                autocomplete="name"
+                placeholder="Enter your full name"
+              />
+            </div>
+          </div>
+
+          <div class="login-form__group">
+            <label for="signupEmail">Email</label>
+            <div class="login-form__field">
+              <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+              <input
+                type="email"
+                id="signupEmail"
+                required
+                autocomplete="email"
+                placeholder="you@example.com"
+              />
+            </div>
+          </div>
+
+          <div class="login-form__group">
+            <label for="signupPassword">Password</label>
+            <div class="login-form__field">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <input
+                type="password"
+                id="signupPassword"
+                required
+                minlength="6"
+                autocomplete="new-password"
+                placeholder="At least 6 characters"
+              />
+              <button
+                class="login-form__toggle"
+                type="button"
+                data-toggle-password
+                aria-label="Show password"
+              >
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="login-form__group">
+            <label for="signupConfirm">Confirm Password</label>
+            <div class="login-form__field">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <input
+                type="password"
+                id="signupConfirm"
+                required
+                minlength="6"
+                autocomplete="new-password"
+                placeholder="Repeat your password"
+              />
+              <button
+                class="login-form__toggle"
+                type="button"
+                data-toggle-password
+                aria-label="Show password"
+              >
+                <i class="fa-regular fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <p class="login-form__error" id="signupError" role="alert" hidden>
+            Passwords do not match.
+          </p>
+
+          <button type="submit" class="login-form__submit">
+            Create Account
           </button>
         </form>
       </div>

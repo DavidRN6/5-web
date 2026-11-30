@@ -1279,7 +1279,7 @@
         category: (urlParams.get("category") || "all").toLowerCase(),
         brand: (urlParams.get("brand") || "all").toLowerCase(),
         maxPrice: 120000,
-        search: "",
+        search: (urlParams.get("search") || "").trim().toLowerCase(),
         sort: "featured",
       };
       if (
@@ -1305,6 +1305,14 @@
       const catalogTitle = $("#catalogTitle");
       const countLabel = $("#productsCountLabel");
       const navbarSearch = $("#navbarSearchInput");
+      const drawerSearch = $("#drawerSearchInput");
+
+      // keep the navbar input and the menu input showing the same text
+      const setNavSearch = (value) => {
+        if (navbarSearch) navbarSearch.value = value;
+        if (drawerSearch) drawerSearch.value = value;
+      };
+      setNavSearch((urlParams.get("search") || "").trim());
 
       let lastStripMode = "";
 
@@ -1572,7 +1580,7 @@
           filterState.brand = value;
         }
         filterState.search = "";
-        if (navbarSearch) navbarSearch.value = "";
+        setNavSearch("");
         syncUrl();
         renderCatalog();
       };
@@ -1597,7 +1605,7 @@
         filterState.category = link.dataset.cat;
         filterState.brand = link.dataset.brand;
         filterState.search = "";
-        if (navbarSearch) navbarSearch.value = "";
+        setNavSearch("");
         syncUrl();
         renderCatalog();
       });
@@ -1618,16 +1626,17 @@
         });
       }
 
-      if (navbarSearch) {
-        navbarSearch.addEventListener("input", (e) => {
+      [navbarSearch, drawerSearch].forEach((input) => {
+        input?.addEventListener("input", (e) => {
           filterState.search = e.target.value.trim().toLowerCase();
+          setNavSearch(e.target.value);
           renderCatalog();
         });
-      }
+      });
 
       sidebarSearch?.addEventListener("input", (e) => {
         filterState.search = e.target.value.trim().toLowerCase();
-        if (navbarSearch) navbarSearch.value = e.target.value;
+        setNavSearch(e.target.value);
         renderCatalog();
       });
 
@@ -1650,7 +1659,7 @@
           if (priceInput) priceInput.value = 120000;
           if (priceValueLabel) priceValueLabel.textContent = "LE 120,000";
           if (sortSelect) sortSelect.value = "featured";
-          if (navbarSearch) navbarSearch.value = "";
+          setNavSearch("");
           if (sidebarSearch) sidebarSearch.value = "";
           window.history.replaceState({}, "", "products.html");
           renderCatalog();
@@ -1985,6 +1994,149 @@
   $$("[data-close-menu]").forEach((el) =>
     el.addEventListener("click", closeMenu),
   );
+
+  // ==========================================
+  // 11. Login Popup & Menu Search
+  // ==========================================
+  const loginModal = $("#loginModal");
+  const loginForm = $("#loginForm");
+  const loginEmail = $("#loginEmail");
+  const loginPassword = $("#loginPassword");
+  const signupForm = $("#signupForm");
+  const signupError = $("#signupError");
+
+  const AUTH_TEXT = {
+    login: {
+      title: "Welcome back",
+      desc: "Log in to track your orders and check out faster.",
+    },
+    signup: {
+      title: "Create your account",
+      desc: "Join TechNova to save your wishlist and order faster.",
+    },
+  };
+
+  const setAuthMode = (mode) => {
+    const isLogin = mode === "login";
+    if (loginForm) loginForm.hidden = !isLogin;
+    if (signupForm) signupForm.hidden = isLogin;
+    $$("[data-auth-tab]").forEach((tab) => {
+      const active = tab.dataset.authTab === mode;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    $("#loginTitle").textContent = AUTH_TEXT[mode].title;
+    $("#loginDesc").textContent = AUTH_TEXT[mode].desc;
+    if (signupError) signupError.hidden = true;
+    setTimeout(() => (isLogin ? loginEmail : $("#signupName"))?.focus(), 50);
+  };
+
+  const resetPasswordToggles = () => {
+    $$("[data-toggle-password]").forEach((btn) => {
+      const input = btn.parentElement.querySelector("input");
+      input.type = "password";
+      btn.setAttribute("aria-label", "Show password");
+      btn.firstElementChild.className = "fa-regular fa-eye";
+    });
+  };
+
+  const openLogin = (mode = "login") => {
+    if (!loginModal) return;
+    closeMenu(); // if it was opened from inside the mobile menu
+    loginModal.hidden = false;
+    document.body.classList.add("no-scroll");
+    setAuthMode(mode);
+  };
+
+  const closeLogin = () => {
+    if (!loginModal || loginModal.hidden) return;
+    loginModal.hidden = true;
+    document.body.classList.remove("no-scroll");
+    resetPasswordToggles();
+  };
+
+  $$("[data-open-login]").forEach((el) =>
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      openLogin("login");
+    }),
+  );
+  $$("[data-close-login]").forEach((el) =>
+    el.addEventListener("click", closeLogin),
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeLogin();
+  });
+
+  $$("[data-auth-tab]").forEach((tab) =>
+    tab.addEventListener("click", () => setAuthMode(tab.dataset.authTab)),
+  );
+
+  $$("[data-toggle-password]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const input = btn.parentElement.querySelector("input");
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      btn.firstElementChild.className = show
+        ? "fa-regular fa-eye-slash"
+        : "fa-regular fa-eye";
+    }),
+  );
+
+  const showAuthToast = (title, message) => {
+    const toast = $("#toastNotification");
+    if (!toast) return;
+    $("#toastTitle").textContent = title;
+    $("#toastMessage").textContent = message;
+    toast.hidden = false;
+    setTimeout(() => (toast.hidden = true), 3000);
+  };
+
+  loginForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    // TODO: send { email, password } to your login API here
+    closeLogin();
+    loginForm.reset();
+    showAuthToast("Welcome back!", "You are now logged in.");
+  });
+
+  signupForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if ($("#signupPassword").value !== $("#signupConfirm").value) {
+      signupError.hidden = false;
+      $("#signupConfirm").focus();
+      return;
+    }
+    // TODO: send { name, email, password } to your register API here
+    closeLogin();
+    signupForm.reset();
+    showAuthToast("Account created!", "Welcome to TechNova.");
+  });
+
+  $("#signupConfirm")?.addEventListener("input", () => {
+    signupError.hidden = true;
+  });
+
+  // Search from the menu / navbar: on the catalog page it filters live,
+  // on any other page Enter sends the visitor to products.html
+  const goToSearch = (value) => {
+    const q = value.trim();
+    window.location.href = q
+      ? `products.html?search=${encodeURIComponent(q)}`
+      : "products.html";
+  };
+  const onCatalogPage = !!document.getElementById("catalogProductsGrid");
+
+  $("#drawerSearchForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (onCatalogPage) closeMenu();
+    else goToSearch($("#drawerSearchInput").value);
+  });
+
+  $("#navbarSearchInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !onCatalogPage) goToSearch(e.target.value);
+  });
 
   //=================
   // Brand Marquee

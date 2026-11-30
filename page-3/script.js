@@ -698,6 +698,59 @@ const renderProductCard = (p) => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeMenu();
   });
+
+  // ---------- Search (navbar + mobile drawer) ----------
+  const navSearch = $("#navSearch");
+  const navSearchInput = $("#navSearchInput");
+  const navSearchTrigger = $("#navSearchTrigger");
+  const onCatalogPage = !!$("#grid");
+
+  const openSearch = () => {
+    navSearch?.classList.add("is-open");
+    navSearchTrigger?.setAttribute("aria-expanded", "true");
+    navSearchInput?.focus();
+  };
+  const closeSearch = () => {
+    navSearch?.classList.remove("is-open");
+    navSearchTrigger?.setAttribute("aria-expanded", "false");
+  };
+
+  navSearchTrigger?.addEventListener("click", openSearch);
+  $("#navSearchClose")?.addEventListener("click", closeSearch);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeSearch();
+  });
+  document.addEventListener("click", (e) => {
+    if (
+      navSearch?.classList.contains("is-open") &&
+      !navSearch.contains(e.target) &&
+      !navSearchTrigger?.contains(e.target)
+    ) {
+      closeSearch();
+    }
+  });
+
+  // On products.html it filters live; on other pages Enter opens the shop
+  const goToSearch = (value) => {
+    const v = value.trim();
+    location.href = v
+      ? `products.html?q=${encodeURIComponent(v)}`
+      : "products.html";
+  };
+  [
+    ["#navSearch", "#navSearchInput"],
+    ["#drawerSearchForm", "#drawerSearchInput"],
+  ].forEach(([formSel, inputSel]) => {
+    $(formSel)?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (onCatalogPage) {
+        closeMenu();
+        closeSearch();
+      } else {
+        goToSearch($(inputSel).value);
+      }
+    });
+  });
 })();
 
 /* =========================
@@ -1055,10 +1108,20 @@ const renderProductCard = (p) => {
         ? matchedParentCat.id
         : "all",
     subCat: matchedParentCat ? rawParam : "all",
-    q: "",
+    q: (params.get("q") || "").trim().toLowerCase(),
     sort: "default",
     max: MAX,
   };
+
+  // navbar + drawer search inputs share the same filter as the sidebar #q
+  const navInputs = [$("#navSearchInput"), $("#drawerSearchInput")].filter(
+    Boolean,
+  );
+  const setSearchText = (value) => {
+    if (q) q.value = value;
+    navInputs.forEach((input) => (input.value = value));
+  };
+  setSearchText((params.get("q") || "").trim());
 
   let lastStripMode = "";
 
@@ -1292,10 +1355,15 @@ const renderProductCard = (p) => {
     render();
   });
 
-  q?.addEventListener("input", () => {
-    state.q = q.value.trim().toLowerCase();
-    render();
-  });
+  [q, ...navInputs].forEach((input) =>
+    input?.addEventListener("input", () => {
+      state.q = input.value.trim().toLowerCase();
+      [q, ...navInputs].forEach((other) => {
+        if (other && other !== input) other.value = input.value;
+      });
+      render();
+    }),
+  );
 
   sort?.addEventListener("change", () => {
     state.sort = sort.value;
@@ -1315,7 +1383,7 @@ const renderProductCard = (p) => {
       sort: "default",
       max: MAX,
     });
-    if (q) q.value = "";
+    setSearchText("");
     if (sort) sort.value = "default";
     if (price) price.value = MAX;
     history.replaceState(null, "", location.pathname);

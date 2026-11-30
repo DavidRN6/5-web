@@ -30,6 +30,16 @@
    1. Variables & reset
 ========================= */
 :root {
+  /* navbar & drawer search */
+  --search-bg: color-mix(in srgb, var(--secondary) 5%, var(--light));
+  --search-border: color-mix(in srgb, var(--secondary) 14%, transparent);
+  --search-text: var(--secondary);
+  --search-icon: color-mix(in srgb, var(--secondary) 50%, transparent);
+  --search-placeholder: color-mix(in srgb, var(--secondary) 45%, transparent);
+  --search-focus: var(--primary);
+  --search-focus-ring: color-mix(in srgb, var(--primary) 14%, transparent);
+  --search-overlay-bg: var(--light);
+
   --strip-bg: var(--light);
   --strip-title: var(--secondary);
   --strip-circle-bg: var(--light);
@@ -4839,4 +4849,165 @@ summary::-webkit-details-marker {
 
 .auth-profile__actions .btn {
   width: 100%;
+}
+
+/* =========================
+   24. Navbar & drawer search
+========================= */
+.navbar__search,
+.navbar__search-trigger {
+  display: none;
+}
+
+/* Drawer (small screens) */
+.drawer__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 16px 0;
+  padding: 11px 14px;
+  border: 1px solid var(--search-border);
+  border-radius: 999px;
+  background: var(--search-bg);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.drawer__search:focus-within {
+  border-color: var(--search-focus);
+  box-shadow: 0 0 0 3px var(--search-focus-ring);
+}
+
+.drawer__search i {
+  font-size: 14px;
+  color: var(--search-icon);
+}
+
+.drawer__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: var(--search-text);
+}
+
+.drawer__search input::placeholder {
+  color: var(--search-placeholder);
+}
+
+/* Shared look for the navbar search field */
+.navbar__search {
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 42px;
+  border: 1px solid var(--search-border);
+  border-radius: 999px;
+  background: var(--search-bg);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.navbar__search:focus-within {
+  border-color: var(--search-focus);
+  box-shadow: 0 0 0 3px var(--search-focus-ring);
+}
+
+.navbar__search > i {
+  font-size: 14px;
+  color: var(--search-icon);
+}
+
+.navbar__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--search-text);
+}
+
+.navbar__search input::placeholder {
+  color: var(--search-placeholder);
+}
+
+.navbar__search-close {
+  display: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  border-radius: 999px;
+  color: var(--search-icon);
+  cursor: pointer;
+}
+
+.navbar__search-close:hover {
+  color: var(--search-focus);
+}
+
+/* Medium screens (1024-1279): icon opens a search bar over the navbar */
+@media (min-width: 1024px) {
+  .navbar__inner {
+    position: relative;
+  }
+
+  .navbar__search-trigger {
+    display: grid;
+  }
+
+  .navbar__search {
+    position: absolute;
+    inset: 50% 0 auto 0;
+    transform: translateY(-50%);
+    z-index: 2;
+    display: none;
+    height: 48px;
+    background: var(--search-overlay-bg);
+    border-color: var(--search-focus);
+  }
+
+  .navbar__search.is-open {
+    display: flex;
+  }
+
+  .navbar__search.is-open .navbar__search-close {
+    display: grid;
+  }
+}
+
+/* Wide screens (1280+): input sits in the navbar next to the icons */
+@media (min-width: 1280px) {
+  .navbar__search {
+    position: static;
+    transform: none;
+    display: flex;
+    width: 210px;
+    height: 40px;
+    background: var(--search-bg);
+    border-color: var(--search-border);
+    margin-right: 6px;
+  }
+
+  .navbar__search:focus-within {
+    border-color: var(--search-focus);
+  }
+
+  .navbar__search-trigger,
+  .navbar__search-close {
+    display: none !important;
+  }
+}
+
+@media (min-width: 1440px) {
+  .navbar__search {
+    width: 250px;
+  }
 }
