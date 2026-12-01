@@ -5,6 +5,11 @@ window.WANDA_PRODUCTS = [
     price: 450,
     category: "pants",
     brand: "nike",
+    offerEnds: "2026-12-03T23:59:59",
+    stock: 3,
+    viewers: 14,
+    badge: "Sale",
+    oldPrice: 600,
     image: ["./assets/img_1.webp"],
     bestseller: true,
   },
@@ -14,6 +19,17 @@ window.WANDA_PRODUCTS = [
     price: 750,
     category: "hoodies",
     brand: "adidas",
+    offerEnds: "2026-12-03T23:59:59",
+    stock: 7,
+    viewers: 9,
+    // video: "./assets/videos/hoodie.mp4",
+    // videoOrientation: "portrait", // أو "landscape" (لو سبتها فاضية بيتحدد لوحده)
+    bundle: {
+      qty: 2,
+      price: 1300,
+      giftIds: ["1", "3", "4"],
+      badge: "Buy 2 + Gift",
+    },
     image: [
       "./assets/img2_1.webp",
       "./assets/img2_2.webp",
@@ -31,6 +47,12 @@ window.WANDA_PRODUCTS = [
     price: 600,
     category: "t-shirts",
     brand: "zara",
+    bundle: {
+      qty: 2,
+      price: 1000,
+      giftIds: ["5", "4"],
+      badge: "Buy 2 + Gift",
+    },
     image: ["./assets/img_3.webp"],
     bestseller: true,
   },
@@ -58,6 +80,11 @@ window.WANDA_PRODUCTS = [
     price: 600,
     category: "jackets",
     brand: "the north face",
+    offerEnds: "2026-12-05T23:59:59",
+    stock: 5,
+    viewers: 11,
+    badge: "Offer",
+    oldPrice: 800,
     image: ["./assets/img_6.webp"],
     bestseller: true,
   },
@@ -97,6 +124,17 @@ window.WANDA_PRODUCTS = [
     image: ["./assets/img_10.webp"],
     bestseller: false,
   },
+];
+
+// عمليات الشراء اللى بتظهر فى الـ popup اللى تحت على الشمال.
+// دى أمثلة تجريبية بس - الأفضل تبقى جاية من طلبات حقيقية من الـ Backend.
+// لو الـ array فاضية أو مش موجودة الـ popup مش بتظهر.
+window.WANDA_RECENT_PURCHASES = [
+  { productId: "2", buyer: "Someone", city: "Cairo", minutesAgo: 12 },
+  { productId: "1", buyer: "Someone", city: "Giza", minutesAgo: 25 },
+  { productId: "6", buyer: "Someone", city: "Alexandria", minutesAgo: 41 },
+  { productId: "3", buyer: "Someone", city: "Mansoura", minutesAgo: 58 },
+  { productId: "9", buyer: "Someone", city: "Cairo", minutesAgo: 95 },
 ];
 
 // شكل البيانات المتوقع من الـ Backend (GET /api/orders/:code)

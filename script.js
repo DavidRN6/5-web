@@ -220,7 +220,7 @@
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
               </div>
-              <p class="cart-item__meta">Size: ${item.size} &bull; ${item.colorLabel}</p>
+              <p class="cart-item__meta">${item.bundle ? `${item.bundleSummary}${item.gift ? `<br />Free gift: ${item.gift.name} (${item.gift.size})` : ""}` : `Size: ${item.size} &bull; ${item.colorLabel}`}</p>
             </div>
 
             <div class="cart-item__bottom">
@@ -379,37 +379,61 @@
     updateOrderModalTotal();
   });
 
-  $("#confirmAddToCart")?.addEventListener("click", () => {
-    if (!activeProduct) return;
+  const bumpCart = () => {
+    const el = $("#cartCount");
+    if (!el) return;
+    el.classList.remove("is-bump");
+    void el.offsetWidth;
+    el.classList.add("is-bump");
+  };
 
-    const chosenImage =
-      activeProduct.image[selectedImageIndex] || activeProduct.image[0];
-    const colorLabel = `Style ${selectedImageIndex + 1}`;
+  // --- Shared add-to-cart (card button, quick view modal, product page) ---
+  const addToCart = (product, { imageIndex = 0, size = "M", qty = 1 } = {}) => {
+    const chosenImage = product.image[imageIndex] || product.image[0];
+    const colorLabel = `Style ${imageIndex + 1}`;
 
     const existingItem = cart.find(
       (item) =>
-        item.id === activeProduct._id &&
-        item.size === selectedSize &&
+        item.id === product._id &&
+        item.size === size &&
         item.image === chosenImage,
     );
 
     if (existingItem) {
-      existingItem.qty += selectedQty;
+      existingItem.qty += qty;
     } else {
       cart.push({
-        id: activeProduct._id,
-        name: activeProduct.name,
-        price: activeProduct.price,
+        id: product._id,
+        name: product.name,
+        price: product.price,
         image: chosenImage,
         colorLabel,
-        size: selectedSize,
-        qty: selectedQty,
+        size,
+        qty,
       });
     }
 
     saveCart();
+    bumpCart();
+    showNotification(`"${product.name}" added to your bag!`);
+  };
+
+  // A bundle is stored as ONE cart line at the bundle price (qty = number of bundles)
+  const addBundleToCart = (item) => {
+    cart.push({ ...item, bundle: true, qty: 1 });
+    saveCart();
+    bumpCart();
+    showNotification(`"${item.name}" added to your bag!`);
+  };
+
+  $("#confirmAddToCart")?.addEventListener("click", () => {
+    if (!activeProduct) return;
+    addToCart(activeProduct, {
+      imageIndex: selectedImageIndex,
+      size: selectedSize,
+      qty: selectedQty,
+    });
     closeOrderModal();
-    showNotification(`"${activeProduct.name}" added to your bag!`);
   });
 
   updateCartUI();
@@ -607,27 +631,51 @@
     const visibleImages = product.image.slice(0, maxVisible);
     const remainingCount = product.image.length - maxVisible;
 
+    const badgeList = [];
+    if (product.badge) {
+      badgeList.push(
+        `<span class="product-badge product-badge--${String(product.badge).toLowerCase().replace(/\s+/g, "-")}">${product.badge}</span>`,
+      );
+    } else if (product.oldPrice > product.price) {
+      const pct = Math.round((1 - product.price / product.oldPrice) * 100);
+      badgeList.push(
+        `<span class="product-badge product-badge--sale">-${pct}%</span>`,
+      );
+    }
+    if (product.bundle) {
+      badgeList.push(
+        `<span class="product-badge product-badge--bundle">${product.bundle.badge || "Bundle"}</span>`,
+      );
+    }
+
     return `
       <article class="product-card" data-product-id="${product._id}">
         <div class="product-card__image-wrap">
-          <img
-            class="product-card__image product-card__image--primary"
-            src="${primaryImg}"
-            alt="${product.name}"
-            loading="lazy"
-          />
-          <img
-            class="product-card__image product-card__image--secondary"
-            src="${secondaryImg}"
-            alt="${product.name} alternate view"
-            loading="lazy"
-          />
+          ${badgeList.length ? `<div class="product-badges">${badgeList.join("")}</div>` : ""}
+          <a class="product-card__link" href="product.html?id=${product._id}" aria-label="View ${product.name}">
+            <img
+              class="product-card__image product-card__image--primary"
+              src="${primaryImg}"
+              alt="${product.name}"
+              loading="lazy"
+            />
+            <img
+              class="product-card__image product-card__image--secondary"
+              src="${secondaryImg}"
+              alt="${product.name} alternate view"
+              loading="lazy"
+            />
+          </a>
+          <button class="product-card__quick-view" type="button" data-action="quick-view" aria-label="Quick view ${product.name}">
+            <i class="fa-regular fa-eye"></i>
+          </button>
         </div>
 
-        <h3 class="product-card__name" title="${product.name}">${product.name}</h3>
+        <h3 class="product-card__name" title="${product.name}"><a href="product.html?id=${product._id}">${product.name}</a></h3>
 
         <p class="product-card__price">
           <span class="product-card__current-price">LE ${product.price}</span>
+          ${product.oldPrice > product.price ? `<s class="product-card__old-price">LE ${product.oldPrice}</s>` : ""}
         </p>
 
         <div class="product-card__colors" data-expanded="false" aria-label="Product images">
@@ -673,6 +721,7 @@
   // --- Home Page Grids ---
   const bestSellersGrid = $(".best-sellers__grid");
   const newArrivalsGrid = $(".new-arrivals__grid");
+  const relatedGrid = $("#relatedGrid");
 
   if (bestSellersGrid) {
     bestSellersGrid.innerHTML = products
@@ -1127,39 +1176,47 @@
   }
 
   // --- Shared Product Card Interactions (Home & Catalog) ---
-  [bestSellersGrid, newArrivalsGrid, catalogGrid].forEach((grid) => {
-    if (!grid) return;
+  [bestSellersGrid, newArrivalsGrid, catalogGrid, relatedGrid].forEach(
+    (grid) => {
+      if (!grid) return;
 
-    grid.addEventListener("click", (event) => {
-      const card = event.target.closest(".product-card");
-      if (!card) return;
+      grid.addEventListener("click", (event) => {
+        const card = event.target.closest(".product-card");
+        if (!card) return;
 
-      const productId = card.dataset.productId;
-      const product = products.find((item) => item._id === productId);
-      if (!product) return;
+        const productId = card.dataset.productId;
+        const product = products.find((item) => item._id === productId);
+        if (!product) return;
 
-      const addToCartBtn = event.target.closest(".product-card__add-to-cart");
-      if (addToCartBtn) {
         const selectedThumb = card.querySelector(
           ".product-card__color.is-selected",
         );
         const initialIdx = selectedThumb
           ? Number(selectedThumb.dataset.imageIndex)
           : 0;
-        openOrderModal(product, initialIdx);
-        return;
-      }
 
-      const moreBtn = event.target.closest("[data-action='show-more']");
-      const lessBtn = event.target.closest("[data-action='show-less']");
-      const imageButton = event.target.closest(".product-card__color");
-      const colorOptions = card.querySelector(".product-card__colors");
+        // Eye button -> quick view popup
+        if (event.target.closest("[data-action='quick-view']")) {
+          openOrderModal(product, initialIdx);
+          return;
+        }
 
-      if (moreBtn) {
-        colorOptions.innerHTML =
-          product.image
-            .map(
-              (image, index) => `
+        // Add To Cart -> adds directly (size M, qty 1, selected style)
+        if (event.target.closest(".product-card__add-to-cart")) {
+          addToCart(product, { imageIndex: initialIdx });
+          return;
+        }
+
+        const moreBtn = event.target.closest("[data-action='show-more']");
+        const lessBtn = event.target.closest("[data-action='show-less']");
+        const imageButton = event.target.closest(".product-card__color");
+        const colorOptions = card.querySelector(".product-card__colors");
+
+        if (moreBtn) {
+          colorOptions.innerHTML =
+            product.image
+              .map(
+                (image, index) => `
               <button
                 class="product-card__color ${index === 0 ? "is-selected" : ""}"
                 type="button"
@@ -1170,9 +1227,9 @@
                 <img src="${image}" alt="" loading="lazy" />
               </button>
             `,
-            )
-            .join("") +
-          `
+              )
+              .join("") +
+            `
             <button
               class="product-card__less-colors"
               type="button"
@@ -1182,17 +1239,17 @@
               Show Less
             </button>
           `;
-        return;
-      }
+          return;
+        }
 
-      if (lessBtn) {
-        const visibleImages = product.image.slice(0, 2);
-        const remainingCount = product.image.length - 2;
+        if (lessBtn) {
+          const visibleImages = product.image.slice(0, 2);
+          const remainingCount = product.image.length - 2;
 
-        colorOptions.innerHTML =
-          visibleImages
-            .map(
-              (image, index) => `
+          colorOptions.innerHTML =
+            visibleImages
+              .map(
+                (image, index) => `
               <button
                 class="product-card__color ${index === 0 ? "is-selected" : ""}"
                 type="button"
@@ -1203,9 +1260,9 @@
                 <img src="${image}" alt="" loading="lazy" />
               </button>
             `,
-            )
-            .join("") +
-          `
+              )
+              .join("") +
+            `
             <button
               class="product-card__more-colors"
               type="button"
@@ -1215,33 +1272,843 @@
               +${remainingCount}
             </button>
           `;
-        return;
-      }
+          return;
+        }
 
-      if (!imageButton) return;
+        if (!imageButton) return;
 
-      const imageIndex = Number(imageButton.dataset.imageIndex);
-      const primaryImgEl = card.querySelector(".product-card__image--primary");
-      const secondaryImgEl = card.querySelector(
-        ".product-card__image--secondary",
+        const imageIndex = Number(imageButton.dataset.imageIndex);
+        const primaryImgEl = card.querySelector(
+          ".product-card__image--primary",
+        );
+        const secondaryImgEl = card.querySelector(
+          ".product-card__image--secondary",
+        );
+
+        if (primaryImgEl && product.image[imageIndex]) {
+          primaryImgEl.src = product.image[imageIndex];
+        }
+
+        if (secondaryImgEl) {
+          const nextImg = product.image[imageIndex + 1] || product.image[0];
+          secondaryImgEl.src = nextImg;
+        }
+
+        card.querySelectorAll(".product-card__color").forEach((button) => {
+          const selected = button === imageButton;
+          button.classList.toggle("is-selected", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+      });
+    },
+  );
+
+  //=======================
+  // 16. Product Page (product.html?id=...)
+  //=======================
+  const productPage = $("#productPage");
+
+  if (productPage) {
+    const esc = (v) =>
+      String(v).replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;",
+          })[c],
       );
 
-      if (primaryImgEl && product.image[imageIndex]) {
-        primaryImgEl.src = product.image[imageIndex];
-      }
+    const pid = new URLSearchParams(window.location.search).get("id");
+    const product = products.find((p) => p._id === pid);
 
-      if (secondaryImgEl) {
-        const nextImg = product.image[imageIndex + 1] || product.image[0];
-        secondaryImgEl.src = nextImg;
-      }
+    if (!product) {
+      productPage.innerHTML = `
+        <div class="container pp-missing">
+          <h1>Product not found</h1>
+          <p>This product doesn't exist or was removed.</p>
+          <a class="pp-btn" href="products.html">Back to shop</a>
+        </div>`;
+      $(".pp-related")?.setAttribute("hidden", "");
+    } else {
+      document.title = `WANDA — ${product.name}`;
 
-      card.querySelectorAll(".product-card__color").forEach((button) => {
-        const selected = button === imageButton;
-        button.classList.toggle("is-selected", selected);
-        button.setAttribute("aria-pressed", String(selected));
+      let imgIdx = 0;
+      let size = "M";
+      let qty = 1;
+
+      const catName = titleCaseSafe(product.category);
+      function titleCaseSafe(str) {
+        return String(str || "").replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+      const brandName = titleCaseSafe(product.brand);
+
+      // Optional fields in products-data.js: description, details[], video
+      const shortDesc =
+        product.shortDescription ||
+        `${product.name} by ${brandName}. Designed for everyday comfort with a clean, easy fit.`;
+      const longDesc =
+        product.description ||
+        `The ${product.name.toLowerCase()} from ${brandName} is built to be worn on repeat. Soft, breathable fabric, careful stitching and a relaxed silhouette make it easy to style for work, weekends or anything in between. Machine wash cold and dry flat to keep the shape and color.`;
+      const details = product.details || [
+        `Brand: ${brandName}`,
+        `Category: ${catName}`,
+        "Fabric: soft breathable cotton blend",
+        "Care: machine wash cold, do not bleach",
+      ];
+
+      // ---------- Reviews storage ----------
+      const reviewsKey = `wandaReviews_${product._id}`;
+      const loadReviews = () => {
+        try {
+          const r = JSON.parse(localStorage.getItem(reviewsKey));
+          return Array.isArray(r) ? r : [];
+        } catch {
+          return [];
+        }
+      };
+      const saveReviews = (list) => {
+        try {
+          localStorage.setItem(reviewsKey, JSON.stringify(list));
+        } catch {}
+      };
+      const stars = (n) =>
+        [1, 2, 3, 4, 5]
+          .map(
+            (i) =>
+              `<i class="fa-${i <= Math.round(n) ? "solid" : "regular"} fa-star" aria-hidden="true"></i>`,
+          )
+          .join("");
+
+      // ---------- Urgency: countdown, stock, viewers ----------
+      const offerEndTs = product.offerEnds
+        ? new Date(product.offerEnds).getTime()
+        : NaN;
+      const hasStock = Number.isFinite(product.stock) && product.stock > 0;
+      const maxQty = hasStock ? product.stock : Infinity;
+      const viewers =
+        product.viewers ?? 8 + (((Number(product._id) || 1) * 7) % 17);
+      const cdBox = (id, label) =>
+        `<div class="pp-cd__box"><span class="pp-cd__num" id="${id}">00</span><span class="pp-cd__lbl">${label}</span></div>`;
+
+      const urgencyHTML = `
+        <div class="pp-urgency">
+          ${
+            Number.isFinite(offerEndTs)
+              ? `
+          <div class="pp-cd" id="ppCountdown">
+            <span class="pp-cd__title"><i class="fa-regular fa-clock" aria-hidden="true"></i> Offer ends in</span>
+            <div class="pp-cd__boxes" role="timer" aria-live="off">
+              ${cdBox("cdD", "Days")}<span class="pp-cd__sep">:</span>${cdBox("cdH", "Hours")}<span class="pp-cd__sep">:</span>${cdBox("cdM", "Min")}<span class="pp-cd__sep">:</span>${cdBox("cdS", "Sec")}
+            </div>
+          </div>`
+              : ""
+          }
+          ${
+            hasStock
+              ? `
+          <div class="pp-stock${product.stock <= 3 ? " is-critical" : ""}">
+            <span class="pp-stock__text"><i class="fa-solid fa-fire-flame-curved" aria-hidden="true"></i> ${product.stock <= 10 ? `Only <b>${product.stock}</b> left in stock` : "In stock"}</span>
+            <div class="pp-stock__bar"><span style="width:${Math.min(100, product.stock * 10)}%"></span></div>
+          </div>`
+              : ""
+          }
+          <p class="pp-viewers"><span class="pp-viewers__dot" aria-hidden="true"></span><b>${viewers}</b> people are viewing this right now</p>
+        </div>`;
+
+      // ---------- Badges + bundle markup ----------
+      const badgesHTML = [
+        product.badge
+          ? `<span class="product-badge product-badge--${String(product.badge).toLowerCase().replace(/\s+/g, "-")}">${esc(product.badge)}</span>`
+          : "",
+        product.bundle
+          ? `<span class="product-badge product-badge--bundle">${esc(product.bundle.badge || "Bundle")}</span>`
+          : "",
+      ].join("");
+
+      const bundle = product.bundle || null;
+      const bQty = bundle ? bundle.qty || 2 : 0;
+      const gifts = bundle
+        ? (bundle.giftIds || [])
+            .map((id) => products.find((p) => p._id === id))
+            .filter(Boolean)
+        : [];
+      const sizeOptions = (sel) =>
+        ["S", "M", "L", "XL"]
+          .map(
+            (z) =>
+              `<option value="${z}"${z === sel ? " selected" : ""}>${z}</option>`,
+          )
+          .join("");
+
+      const bundleHTML = bundle
+        ? `
+        <div class="pp-bundle bp" id="ppBundle">
+          <div class="bp-head">
+            <span class="bp-tag">Bundle offer</span>
+            <strong class="bp-title">Buy ${bQty} for LE ${bundle.price}${gifts.length ? " + free gift" : ""}</strong>
+            <span class="bp-save"><s>LE ${product.price * bQty}</s> Save LE ${product.price * bQty - bundle.price}</span>
+          </div>
+          <div class="bp-progress" aria-hidden="true"><span id="bpBar"></span></div>
+          <div class="bp-slots" id="bpSlots"></div>
+          <div class="bp-panel-wrap" id="bpPanel" aria-live="polite"></div>
+          <div class="bp-foot" id="bpFoot"></div>
+        </div>`
+        : "";
+
+      productPage.innerHTML = `
+        <div class="container">
+          <nav class="pp-crumbs" aria-label="Breadcrumb">
+            <a href="products.html">Shop</a>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <a href="products.html?category=${encodeURIComponent(product.category)}">${esc(catName)}</a>
+            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            <span aria-current="page">${esc(product.name)}</span>
+          </nav>
+
+          <section class="pp-top">
+            <!-- Gallery (left) -->
+            <div class="pp-gallery">
+              <div class="pp-thumbs" id="ppThumbs" role="tablist" aria-label="Product images">
+                ${product.image
+                  .map(
+                    (img, i) => `
+                  <button type="button" class="pp-thumb${i === 0 ? " is-active" : ""}" data-idx="${i}" aria-label="Show image ${i + 1}" aria-selected="${i === 0}">
+                    <img src="${img}" alt="" loading="lazy" />
+                  </button>`,
+                  )
+                  .join("")}
+              </div>
+              <div class="pp-stage" id="ppStage">
+                <img id="ppMainImg" src="${product.image[0]}" alt="${esc(product.name)}" />
+                ${
+                  product.image.length > 1
+                    ? `
+                  <button type="button" class="pp-arrow pp-arrow--prev" id="ppPrev" aria-label="Previous image"><i class="fa-solid fa-chevron-left"></i></button>
+                  <button type="button" class="pp-arrow pp-arrow--next" id="ppNext" aria-label="Next image"><i class="fa-solid fa-chevron-right"></i></button>
+                  <span class="pp-counter" id="ppCounter">1 / ${product.image.length}</span>`
+                    : ""
+                }
+              </div>
+            </div>
+
+            <!-- Info (right) -->
+            <div class="pp-info">
+              <p class="pp-brand">${esc(brandName)}</p>
+              <h1 class="pp-title">${esc(product.name)}</h1>
+              <a class="pp-rating" href="#reviews" id="ppRatingLink"></a>
+              ${badgesHTML ? `<div class="pp-badges">${badgesHTML}</div>` : ""}
+              <p class="pp-price">LE ${product.price}${product.oldPrice > product.price ? ` <s>LE ${product.oldPrice}</s>` : ""}</p>
+              ${urgencyHTML}
+              <p class="pp-short">${esc(shortDesc)}</p>
+
+              ${
+                product.image.length > 1
+                  ? `
+              <div class="pp-group">
+                <span class="pp-label">Style: <strong id="ppStyleLabel">Style 1</strong></span>
+                <div class="pp-styles" id="ppStyles">
+                  ${product.image
+                    .map(
+                      (img, i) => `
+                    <button type="button" class="modal-color-btn${i === 0 ? " is-selected" : ""}" data-idx="${i}" aria-label="Select style ${i + 1}">
+                      <img src="${img}" alt="" />
+                    </button>`,
+                    )
+                    .join("")}
+                </div>
+              </div>`
+                  : ""
+              }
+
+              <div class="pp-group">
+                <span class="pp-label">Size</span>
+                <div class="order-modal__sizes" id="ppSizes">
+                  ${["S", "M", "L", "XL"]
+                    .map(
+                      (sz) =>
+                        `<button type="button" class="size-btn${sz === "M" ? " is-selected" : ""}" data-size="${sz}">${sz}</button>`,
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <div class="pp-group">
+                <span class="pp-label">Quantity</span>
+                <div class="qty-selector">
+                  <button type="button" class="qty-btn" id="ppQtyMinus" aria-label="Decrease quantity"><i class="fa-solid fa-minus"></i></button>
+                  <span class="qty-value" id="ppQty">1</span>
+                  <button type="button" class="qty-btn" id="ppQtyPlus" aria-label="Increase quantity"><i class="fa-solid fa-plus"></i></button>
+                </div>
+              </div>
+
+              <div class="pp-add-wrap">
+                <button type="button" class="order-modal__submit pp-add" id="ppAdd">
+                  <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+                  Add To Bag — <span id="ppTotal">LE ${product.price}</span>
+                </button>
+              </div>
+
+              ${bundleHTML}
+
+              <ul class="pp-details">
+                ${details.map((d) => `<li>${esc(d)}</li>`).join("")}
+              </ul>
+            </div>
+          </section>
+
+          <!-- Video + Description (side by side) -->
+          <section class="pp-section pp-media${product.videoOrientation === "portrait" ? " is-portrait" : ""}" id="ppMedia">
+            <div class="pp-media__grid">
+              <div class="pp-media__video">
+                <div class="pp-video__frame" id="ppVideoFrame">
+                  <video controls preload="metadata" playsinline poster="${product.image[0]}" id="ppVideo">
+                    <source src="${esc(product.video || `./assets/videos/product-${product._id}.mp4`)}" type="video/mp4" />
+                  </video>
+                </div>
+              </div>
+              <div class="pp-media__text pp-desc">
+                <h2 class="pp-h2">Description</h2>
+                <p>${esc(longDesc)}</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Reviews -->
+          <section class="pp-section pp-reviews" id="reviews">
+            <h2 class="pp-h2">Customer reviews</h2>
+            <div class="pp-reviews__grid">
+              <div class="pp-reviews__summary" id="ppReviewSummary"></div>
+
+              <form class="pp-review-form" id="ppReviewForm" novalidate>
+                <h3>Write a review</h3>
+                <div class="pp-stars-input" id="ppStarsInput" role="radiogroup" aria-label="Your rating">
+                  ${[1, 2, 3, 4, 5]
+                    .map(
+                      (i) =>
+                        `<button type="button" role="radio" aria-checked="false" aria-label="${i} star${i > 1 ? "s" : ""}" data-star="${i}"><i class="fa-regular fa-star"></i></button>`,
+                    )
+                    .join("")}
+                </div>
+                <div class="auth-field">
+                  <label for="ppReviewName">Your name</label>
+                  <input id="ppReviewName" type="text" maxlength="40" placeholder="Ahmed Mohamed" required />
+                </div>
+                <div class="auth-field">
+                  <label for="ppReviewText">Your review</label>
+                  <textarea id="ppReviewText" rows="4" maxlength="600" placeholder="How was the fit and quality?" required></textarea>
+                </div>
+                <p class="pp-form-error" id="ppReviewError" role="alert" hidden></p>
+                <button type="submit" class="auth-submit">Submit review</button>
+              </form>
+            </div>
+            <div class="pp-review-list" id="ppReviewList"></div>
+          </section>
+        </div>
+      `;
+
+      // ---------- Gallery ----------
+      const mainImg = $("#ppMainImg");
+      const counter = $("#ppCounter");
+      const setImage = (i) => {
+        const n = product.image.length;
+        imgIdx = (i + n) % n;
+        mainImg.src = product.image[imgIdx];
+        mainImg.classList.remove("pp-swap");
+        void mainImg.offsetWidth;
+        mainImg.classList.add("pp-swap");
+        if (counter) counter.textContent = `${imgIdx + 1} / ${n}`;
+        $$(".pp-thumb").forEach((t, k) => {
+          t.classList.toggle("is-active", k === imgIdx);
+          t.setAttribute("aria-selected", String(k === imgIdx));
+        });
+        $$("#ppStyles .modal-color-btn").forEach((b, k) =>
+          b.classList.toggle("is-selected", k === imgIdx),
+        );
+        const lbl = $("#ppStyleLabel");
+        if (lbl) lbl.textContent = `Style ${imgIdx + 1}`;
+      };
+
+      $("#ppThumbs")?.addEventListener("click", (e) => {
+        const b = e.target.closest(".pp-thumb");
+        if (b) setImage(Number(b.dataset.idx));
       });
-    });
-  });
+      $("#ppStyles")?.addEventListener("click", (e) => {
+        const b = e.target.closest(".modal-color-btn");
+        if (b) setImage(Number(b.dataset.idx));
+      });
+      $("#ppPrev")?.addEventListener("click", () => setImage(imgIdx - 1));
+      $("#ppNext")?.addEventListener("click", () => setImage(imgIdx + 1));
+
+      // swipe on touch screens
+      let touchX = null;
+      const stage = $("#ppStage");
+      stage?.addEventListener(
+        "touchstart",
+        (e) => (touchX = e.touches[0].clientX),
+        { passive: true },
+      );
+      stage?.addEventListener("touchend", (e) => {
+        if (touchX === null || product.image.length < 2) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        if (Math.abs(dx) > 40) setImage(imgIdx + (dx < 0 ? 1 : -1));
+        touchX = null;
+      });
+      // hover zoom (mouse devices only)
+      if (stage && window.matchMedia("(hover: hover)").matches) {
+        stage.addEventListener("mousemove", (e) => {
+          const r = stage.getBoundingClientRect();
+          mainImg.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+          stage.classList.add("is-zoom");
+        });
+        stage.addEventListener("mouseleave", () =>
+          stage.classList.remove("is-zoom"),
+        );
+      }
+      document.addEventListener("keydown", (e) => {
+        if (product.image.length < 2) return;
+        if (e.target.closest("input, textarea, select")) return;
+        if (e.key === "ArrowLeft") setImage(imgIdx - 1);
+        if (e.key === "ArrowRight") setImage(imgIdx + 1);
+      });
+
+      // ---------- Size / qty / add ----------
+      const updateTotal = () => {
+        $("#ppQty").textContent = String(qty);
+        $("#ppTotal").textContent = `LE ${product.price * qty}`;
+      };
+      $("#ppSizes")?.addEventListener("click", (e) => {
+        const b = e.target.closest(".size-btn");
+        if (!b) return;
+        size = b.dataset.size;
+        $$("#ppSizes .size-btn").forEach((x) =>
+          x.classList.toggle("is-selected", x === b),
+        );
+      });
+      $("#ppQtyMinus")?.addEventListener("click", () => {
+        if (qty > 1) {
+          qty--;
+          updateTotal();
+        }
+      });
+      $("#ppQtyPlus")?.addEventListener("click", () => {
+        if (qty >= maxQty) {
+          showNotification(`Only ${maxQty} left in stock.`);
+          return;
+        }
+        qty++;
+        updateTotal();
+      });
+      $("#ppAdd")?.addEventListener("click", () => {
+        addToCart(product, { imageIndex: imgIdx, size, qty });
+        openCartDrawer();
+      });
+
+      // ---------- Bundle logic (step by step) ----------
+      if (bundle) {
+        const pieces = Array.from({ length: bQty }, () => ({
+          size: "M",
+          idx: 0,
+        }));
+        const hasGift = gifts.length > 0;
+        const stepCount = bQty + (hasGift ? 1 : 0);
+        let gift = gifts[0] || null;
+        let giftSize = "M";
+        let giftIdx = 0;
+        let step = 0;
+
+        const root = $("#ppBundle");
+        const slotsEl = $("#bpSlots");
+        const panelEl = $("#bpPanel");
+        const footEl = $("#bpFoot");
+        const barEl = $("#bpBar");
+
+        const sizeBtns = (sel) =>
+          ["S", "M", "L", "XL"]
+            .map(
+              (z) =>
+                `<button type="button" class="size-btn${z === sel ? " is-selected" : ""}" data-size="${z}">${z}</button>`,
+            )
+            .join("");
+
+        const styleBtns = (p, sel) =>
+          p.image
+            .map(
+              (img, i) => `
+            <button type="button" class="bp-style${i === sel ? " is-selected" : ""}" data-idx="${i}" aria-label="Style ${i + 1}">
+              <img src="${img}" alt="" />
+              <i class="fa-solid fa-check bp-check" aria-hidden="true"></i>
+            </button>`,
+            )
+            .join("");
+
+        const renderSlots = () => {
+          const items = pieces.map((pc, i) => ({
+            label: `Piece ${i + 1}`,
+            img: product.image[pc.idx],
+            meta: `${pc.size}${product.image.length > 1 ? ` · Style ${pc.idx + 1}` : ""}`,
+          }));
+          if (hasGift && gift) {
+            items.push({
+              label: "Free gift",
+              img: gift.image[giftIdx],
+              meta: giftSize,
+              gift: true,
+            });
+          }
+          slotsEl.innerHTML = items
+            .map(
+              (it, i) => `
+            <button type="button" class="bp-slot${i === step ? " is-active" : ""}${it.gift ? " is-gift" : ""}" data-step="${i}">
+              <span class="bp-slot__img"><img src="${it.img}" alt="" /></span>
+              <span class="bp-slot__label">${it.label}</span>
+              <span class="bp-slot__meta">${it.meta}</span>
+            </button>`,
+            )
+            .join("");
+          barEl.style.width = `${((step + 1) / stepCount) * 100}%`;
+        };
+
+        const renderPanel = (animate) => {
+          const cls = `bp-panel${animate ? " is-entering" : ""}`;
+          if (step < bQty) {
+            const pc = pieces[step];
+            panelEl.innerHTML = `
+              <div class="${cls}">
+                <div class="bp-panel__top">
+                  <h4>Choose piece ${step + 1}</h4>
+                  ${step > 0 ? `<button type="button" class="bp-copy" data-copy>Same as piece ${step}</button>` : ""}
+                </div>
+                ${product.image.length > 1 ? `<span class="pp-label">Style</span><div class="bp-styles" id="bpStyles">${styleBtns(product, pc.idx)}</div>` : ""}
+                <span class="pp-label">Size</span>
+                <div class="order-modal__sizes" id="bpSizes">${sizeBtns(pc.size)}</div>
+              </div>`;
+          } else {
+            panelEl.innerHTML = `
+              <div class="${cls}">
+                <div class="bp-panel__top"><h4>Pick your free gift</h4></div>
+                <div class="bp-gifts" id="bpGifts">
+                  ${gifts
+                    .map(
+                      (g) => `
+                    <button type="button" class="bp-gift${g._id === gift._id ? " is-selected" : ""}" data-gift="${g._id}">
+                      <span class="bp-gift__img"><img src="${g.image[0]}" alt="" loading="lazy" /></span>
+                      <span class="bp-gift__name">${esc(g.name)}</span>
+                      <span class="bp-gift__price"><s>LE ${g.price}</s> <b>FREE</b></span>
+                      <i class="fa-solid fa-check bp-check" aria-hidden="true"></i>
+                    </button>`,
+                    )
+                    .join("")}
+                </div>
+                ${gift.image.length > 1 ? `<span class="pp-label">Gift style</span><div class="bp-styles" id="bpStyles">${styleBtns(gift, giftIdx)}</div>` : ""}
+                <span class="pp-label">Gift size</span>
+                <div class="order-modal__sizes" id="bpSizes">${sizeBtns(giftSize)}</div>
+              </div>`;
+          }
+        };
+
+        const renderFoot = () => {
+          const last = step === stepCount - 1;
+          const nextLabel =
+            step + 1 < bQty ? `Piece ${step + 2}` : "Choose gift";
+          footEl.innerHTML = `
+            ${step > 0 ? `<button type="button" class="bp-back" data-back><i class="fa-solid fa-arrow-left"></i> Back</button>` : "<span></span>"}
+            <button type="button" class="bp-go${last ? " is-final" : ""}" data-next>
+              ${last ? `Add bundle — LE ${bundle.price}` : `Next: ${nextLabel} <i class="fa-solid fa-arrow-right"></i>`}
+            </button>`;
+        };
+
+        const goTo = (n) => {
+          step = Math.max(0, Math.min(stepCount - 1, n));
+          renderSlots();
+          renderPanel(true);
+          renderFoot();
+          if (step < bQty) setImage(pieces[step].idx);
+        };
+
+        const addBundle = () => {
+          addBundleToCart({
+            id: `bundle-${product._id}-${Date.now()}`,
+            name: `${product.name} — Bundle of ${bQty}`,
+            price: bundle.price,
+            image: product.image[pieces[0].idx] || product.image[0],
+            colorLabel: "Bundle",
+            size: pieces.map((p) => p.size).join(" + "),
+            bundleSummary: `Bundle: ${pieces
+              .map(
+                (p, i) =>
+                  `#${i + 1} ${p.size}${product.image.length > 1 ? `, Style ${p.idx + 1}` : ""}`,
+              )
+              .join(" • ")}`,
+            gift: gift
+              ? {
+                  id: gift._id,
+                  name: gift.name,
+                  size: `${giftSize}${gift.image.length > 1 ? `, Style ${giftIdx + 1}` : ""}`,
+                  image: gift.image[giftIdx],
+                }
+              : null,
+          });
+          openCartDrawer();
+        };
+
+        root.addEventListener("click", (e) => {
+          const slot = e.target.closest(".bp-slot");
+          if (slot) return goTo(Number(slot.dataset.step));
+          if (e.target.closest("[data-back]")) return goTo(step - 1);
+          if (e.target.closest("[data-next]")) {
+            return step < stepCount - 1 ? goTo(step + 1) : addBundle();
+          }
+          if (e.target.closest("[data-copy]")) {
+            pieces[step] = { ...pieces[step - 1] };
+            setImage(pieces[step].idx);
+            renderSlots();
+            renderPanel(false);
+            return;
+          }
+
+          const g = e.target.closest(".bp-gift");
+          if (g) {
+            gift = gifts.find((x) => x._id === g.dataset.gift) || gift;
+            giftIdx = 0;
+            renderSlots();
+            renderPanel(false);
+            return;
+          }
+
+          const st = e.target.closest(".bp-style");
+          if (st) {
+            const i = Number(st.dataset.idx);
+            if (step < bQty) {
+              pieces[step].idx = i;
+              setImage(i);
+            } else {
+              giftIdx = i;
+            }
+            $$("#bpStyles .bp-style").forEach((b) =>
+              b.classList.toggle("is-selected", b === st),
+            );
+            renderSlots();
+            return;
+          }
+
+          const sz = e.target.closest("#bpSizes .size-btn");
+          if (sz) {
+            if (step < bQty) pieces[step].size = sz.dataset.size;
+            else giftSize = sz.dataset.size;
+            $$("#bpSizes .size-btn").forEach((b) =>
+              b.classList.toggle("is-selected", b === sz),
+            );
+            renderSlots();
+          }
+        });
+
+        renderSlots();
+        renderPanel(false);
+        renderFoot();
+      }
+
+      // ---------- Countdown ----------
+      if (Number.isFinite(offerEndTs)) {
+        const pad = (n) => String(n).padStart(2, "0");
+        const set = (id, v) => {
+          const el = $(id);
+          if (el && el.textContent !== v) {
+            el.textContent = v;
+            el.classList.remove("is-tick");
+            void el.offsetWidth;
+            el.classList.add("is-tick");
+          }
+        };
+        let cdTimer;
+        const tick = () => {
+          const diff = offerEndTs - Date.now();
+          if (diff <= 0) {
+            clearInterval(cdTimer);
+            const box = $("#ppCountdown");
+            if (box)
+              box.innerHTML = `<span class="pp-cd__title">This offer has ended</span>`;
+            return;
+          }
+          const sec = Math.floor(diff / 1000);
+          set("#cdD", pad(Math.floor(sec / 86400)));
+          set("#cdH", pad(Math.floor((sec % 86400) / 3600)));
+          set("#cdM", pad(Math.floor((sec % 3600) / 60)));
+          set("#cdS", pad(sec % 60));
+        };
+        tick();
+        cdTimer = setInterval(tick, 1000);
+      }
+
+      // ---------- Add-to-bag attention shake (every few seconds) ----------
+      const addBtn = $("#ppAdd");
+      if (addBtn) {
+        const attn = () => {
+          if (document.hidden || addBtn.matches(":hover")) return;
+          addBtn.classList.remove("is-attn");
+          void addBtn.offsetWidth;
+          addBtn.classList.add("is-attn");
+        };
+        addBtn.addEventListener("animationend", (e) => {
+          if (e.animationName === "pp-attention")
+            addBtn.classList.remove("is-attn");
+        });
+        setTimeout(attn, 2200);
+        setInterval(attn, 4500);
+      }
+
+      // ---------- Video fallback ----------
+      $("#ppVideo")
+        ?.querySelector("source")
+        ?.addEventListener("error", () => {
+          const frame = $("#ppVideoFrame");
+          if (!frame) return;
+          frame.innerHTML = `
+          <div class="pp-video__empty">
+            <i class="fa-regular fa-circle-play" aria-hidden="true"></i>
+            <p>Video coming soon</p>
+          </div>`;
+        });
+
+      // ---------- Video orientation: reel (portrait) vs wide ----------
+      const vidEl = $("#ppVideo");
+      if (vidEl && !product.videoOrientation) {
+        vidEl.addEventListener("loadedmetadata", () => {
+          $("#ppMedia")?.classList.toggle(
+            "is-portrait",
+            vidEl.videoHeight > vidEl.videoWidth,
+          );
+        });
+      }
+
+      // ---------- Reviews ----------
+      let rating = 0;
+      const starButtons = $$("#ppStarsInput button");
+      const paintStars = (n) =>
+        starButtons.forEach((b, i) => {
+          const on = i < n;
+          b.querySelector("i").className =
+            `fa-${on ? "solid" : "regular"} fa-star`;
+          b.setAttribute("aria-checked", String(i + 1 === rating));
+        });
+      $("#ppStarsInput")?.addEventListener("click", (e) => {
+        const b = e.target.closest("button[data-star]");
+        if (!b) return;
+        rating = Number(b.dataset.star);
+        paintStars(rating);
+      });
+      starButtons.forEach((b, i) => {
+        b.addEventListener("mouseenter", () => paintStars(i + 1));
+        b.addEventListener("mouseleave", () => paintStars(rating));
+      });
+
+      const renderReviews = () => {
+        const list = loadReviews();
+        const count = list.length;
+        const avg = count ? list.reduce((a, r) => a + r.rating, 0) / count : 0;
+
+        const ratingLink = $("#ppRatingLink");
+        if (ratingLink) {
+          ratingLink.innerHTML = count
+            ? `<span class="pp-stars">${stars(avg)}</span> <span>${avg.toFixed(1)} (${count} ${count === 1 ? "review" : "reviews"})</span>`
+            : `<span class="pp-stars">${stars(0)}</span> <span>No reviews yet</span>`;
+        }
+
+        const bars = [5, 4, 3, 2, 1]
+          .map((n) => {
+            const c = list.filter((r) => r.rating === n).length;
+            const pct = count ? Math.round((c / count) * 100) : 0;
+            return `<div class="pp-bar"><span>${n}</span><i class="fa-solid fa-star" aria-hidden="true"></i><div class="pp-bar__track"><div class="pp-bar__fill" style="width:${pct}%"></div></div><span class="pp-bar__n">${c}</span></div>`;
+          })
+          .join("");
+
+        $("#ppReviewSummary").innerHTML = `
+          <div class="pp-avg">
+            <strong>${count ? avg.toFixed(1) : "–"}</strong>
+            <div>
+              <div class="pp-stars">${stars(avg)}</div>
+              <span>${count} ${count === 1 ? "review" : "reviews"}</span>
+            </div>
+          </div>
+          ${bars}`;
+
+        $("#ppReviewList").innerHTML = count
+          ? list
+              .map(
+                (r) => `
+              <article class="pp-review">
+                <header>
+                  <strong>${esc(r.name)}</strong>
+                  <time>${esc(r.date)}</time>
+                </header>
+                <div class="pp-stars">${stars(r.rating)}</div>
+                <p>${esc(r.text)}</p>
+              </article>`,
+              )
+              .join("")
+          : `<p class="pp-review-empty">Be the first to review this product.</p>`;
+      };
+      renderReviews();
+
+      $("#ppReviewForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = $("#ppReviewName").value.trim();
+        const text = $("#ppReviewText").value.trim();
+        const err = $("#ppReviewError");
+        if (!rating || !name || !text) {
+          err.textContent = !rating
+            ? "Please choose a star rating."
+            : "Please add your name and review.";
+          err.hidden = false;
+          return;
+        }
+        err.hidden = true;
+        const list = loadReviews();
+        list.unshift({
+          name,
+          text,
+          rating,
+          date: new Date().toLocaleDateString("en-GB"),
+        });
+        saveReviews(list);
+        e.target.reset();
+        rating = 0;
+        paintStars(0);
+        renderReviews();
+        showNotification("Thanks! Your review was added.");
+      });
+
+      // ---------- Related products ----------
+      if (relatedGrid) {
+        const others = products.filter((p) => p._id !== product._id);
+        const same = others.filter((p) => p.category === product.category);
+        const rest = others.filter((p) => p.category !== product.category);
+        const related = [...same, ...rest].slice(0, 4);
+        relatedGrid.innerHTML = related.map(createProductCard).join("");
+      }
+
+      // reveal sections as they scroll into view
+      const revealEls = $$(".pp-section, .pp-related");
+      revealEls.forEach((el) => el.classList.add("reveal"));
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(
+          (entries) =>
+            entries.forEach((en) => {
+              if (!en.isIntersecting) return;
+              en.target.classList.add("is-in");
+              io.unobserve(en.target);
+            }),
+          { threshold: 0.12 },
+        );
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add("is-in"));
+      }
+    }
+  }
 
   //=======================
   // 12. Checkout & Orders Logic
@@ -1565,4 +2432,115 @@
 
   window.addEventListener("resize", apply);
   apply();
+})();
+
+//=======================
+// 17. Recent Purchase Popup (Social Proof)
+//=======================
+(() => {
+  const purchases = window.WANDA_RECENT_PURCHASES;
+  const catalogProducts = Array.isArray(window.WANDA_PRODUCTS)
+    ? window.WANDA_PRODUCTS
+    : [];
+
+  if (
+    !Array.isArray(purchases) ||
+    purchases.length === 0 ||
+    catalogProducts.length === 0
+  ) {
+    return;
+  }
+
+  const DISPLAY_MS = 4000; // مدة ظهور الـ popup (6 ثواني)
+  const INTERVAL_MS = 8000; // المدة بين كل مرة والتانية (14 ثانية)
+  const INITIAL_DELAY_MS = 4500; // أول ظهور بعد فتح الصفحة
+
+  const proof = document.createElement("aside");
+  proof.className = "proof";
+  proof.setAttribute("aria-live", "polite");
+  proof.style.setProperty("--proof-ms", `${DISPLAY_MS}ms`);
+  document.body.appendChild(proof);
+
+  let index = 0;
+  let hideTimer = null;
+  let nextTimer = null;
+  let dismissed = false;
+
+  const formatTime = (mins) => {
+    if (!mins || mins < 1) return "Just now";
+    if (mins < 60) return `${mins} minutes ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs} ${hrs === 1 ? "hour" : "hours"} ago`;
+  };
+
+  const hide = () => {
+    proof.classList.remove("is-visible", "is-paused");
+    clearTimeout(hideTimer);
+    if (!dismissed) {
+      nextTimer = setTimeout(showNext, INTERVAL_MS);
+    }
+  };
+
+  const showNext = () => {
+    if (dismissed) return;
+
+    const entry = purchases[index % purchases.length];
+    index++;
+
+    const product = catalogProducts.find((p) => p._id === entry.productId);
+    if (!product) {
+      nextTimer = setTimeout(showNext, 1000);
+      return;
+    }
+
+    const buyer = entry.buyer || "Someone";
+    const city = entry.city ? ` in ${entry.city}` : "";
+
+    proof.innerHTML = `
+      <a class="proof__link" href="product.html?id=${product._id}">
+        <div class="proof__img">
+          <img src="${product.image[0]}" alt="${product.name}" loading="lazy" />
+        </div>
+        <div class="proof__body">
+          <p class="proof__who"><b>${buyer}</b>${city} purchased</p>
+          <p class="proof__name">${product.name}</p>
+          <p class="proof__time"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>${formatTime(entry.minutesAgo)}</p>
+        </div>
+      </a>
+      <button type="button" class="proof__close" aria-label="Close notification">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <span class="proof__bar" aria-hidden="true"></span>
+    `;
+
+    // إعادة تشغيل أنيميشن الشريط السفلي
+    void proof.offsetWidth;
+    proof.classList.add("is-visible");
+
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, DISPLAY_MS);
+  };
+
+  // إيقاف المؤقت مؤقتاً عند الوقوف بالماوس على الـ popup
+  proof.addEventListener("mouseenter", () => {
+    proof.classList.add("is-paused");
+    clearTimeout(hideTimer);
+  });
+
+  proof.addEventListener("mouseleave", () => {
+    if (!proof.classList.contains("is-visible")) return;
+    proof.classList.remove("is-paused");
+    hideTimer = setTimeout(hide, 2500);
+  });
+
+  // زر الإغلاق
+  proof.addEventListener("click", (e) => {
+    if (!e.target.closest(".proof__close")) return;
+    e.preventDefault();
+    dismissed = true;
+    clearTimeout(nextTimer);
+    hide();
+  });
+
+  nextTimer = setTimeout(showNext, INITIAL_DELAY_MS);
 })();
