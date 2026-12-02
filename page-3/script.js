@@ -8,12 +8,18 @@
   5. Cart badge & mobile drawer
   6. Best sellers carousel
   7. Special Offers Auto Slider + Add Offer To Cart
+  7b. Combo Bundles (Multi-Item Offers)
   8. Products catalog & filters (products.html)
   9. Single product & related products (product.html)
   10. Cart page & checkout in grams (cart.html)
   11. Wishlist drawer, language switcher, reels & contact form
   12. Preloader & Sale Popup
-*/
+  13. Shop layout switcher
+  14. Orders History & Order Tracking (orders.html & track.html)
+  15. Auth Popup Modal (Sign In & Create Account)
+  16. Quick view popup (eye button on product cards)
+  17. Recent Purchase Popup (Social Proof)
+========================= */
 
 /* =========================
    1. Catalog data & gram pricing config (All Categories + Subcategories)
@@ -75,6 +81,21 @@ const PRODUCTS = [
     cat: "tea",
     subCat: "black",
     price: 120,
+    offerEnds: "2026-12-05T23:59:59",
+    stockGrams: 1500,
+    viewers: 12,
+    // video: "videos/ceylon-tea.mp4",
+    // videoOrientation: "portrait", // or "landscape" (auto-detected if omitted)
+    // longDesc: "...",
+    bundle: {
+      picks: 2, // how many products the customer chooses
+      grams: 250, // grams of each pick
+      price: 520, // bundle price (EGP) for all picks together
+      pickIds: ["1", "3", "7", "5"], // products the customer can choose from
+      giftIds: ["8", "14", "13"], // free gift choices
+      giftGrams: 50,
+      badge: "Buy 2 + Gift",
+    },
     defaultGrams: 100,
     image: "images/product/1 original tea.webp",
     desc: "Rich, full-bodied loose black tea leaves with a warm malty aroma.",
@@ -85,6 +106,10 @@ const PRODUCTS = [
     cat: "tea",
     subCat: "green",
     price: 140,
+    badge: "Sale",
+    oldPrice: 165,
+    offerEnds: "2026-12-03T23:59:59",
+    stockGrams: 600,
     defaultGrams: 100,
     image: "images/product/2 green tea.webp",
     desc: "Delicate unfermented green leaves packed with natural antioxidants.",
@@ -115,6 +140,9 @@ const PRODUCTS = [
     cat: "tea",
     subCat: "oolong",
     price: 180,
+    badge: "Offer",
+    oldPrice: 210,
+    stockGrams: 2500,
     defaultGrams: 100,
     image: "images/product/5 oolong tea.webp",
     desc: "Semi-oxidized whole leaves offering floral notes and a lingering finish.",
@@ -251,6 +279,8 @@ const PRODUCTS = [
         id: String(item.id),
         offerId: item.offerId || null,
         offerLabel: item.offerLabel || null,
+        locked: !!item.locked,
+        bundleId: item.bundleId || null,
         customPrice:
           item.customPrice !== undefined && item.customPrice !== null
             ? Number(item.customPrice)
@@ -319,13 +349,45 @@ const PRODUCTS = [
     return offerGrams;
   }
 
+  /* Bundle = several locked lines (paid picks + free gift) sharing one bundleId.
+     b: { id, title, lines: [{ productId, grams, price, free? }] } */
+  function addBundle(b) {
+    if (!b || !Array.isArray(b.lines)) return 0;
+    const c = get();
+    b.lines.forEach((ln, k) => {
+      const offerId = `${b.id}:${k}`;
+      const g = clampGrams(ln.grams);
+      const existing = c.find((i) => i.offerId === offerId);
+      if (existing) {
+        existing.grams = clampGrams(existing.grams + g);
+        existing.customPrice = Number(
+          (Number(existing.customPrice || 0) + Number(ln.price || 0)).toFixed(
+            2,
+          ),
+        );
+      } else {
+        c.push({
+          id: String(ln.productId),
+          offerId,
+          offerLabel: ln.free ? "Free gift" : b.title || "Bundle",
+          locked: true,
+          bundleId: b.id,
+          grams: g,
+          customPrice: Number(Number(ln.price || 0).toFixed(2)),
+        });
+      }
+    });
+    save(c);
+    return b.lines.length;
+  }
+
   function setGrams(id, grams, offerId = null) {
     const g = clampGrams(grams);
     const updated = get().map((i) => {
       const match = offerId
         ? i.offerId === offerId
         : String(i.id) === String(id) && !i.offerId;
-      if (!match) return i;
+      if (!match || i.locked) return i;
       const next = { ...i, grams: g };
       if (next.customPrice !== null && next.customPrice !== undefined) {
         const p = byId(i.id);
@@ -338,14 +400,21 @@ const PRODUCTS = [
     save(updated);
   }
 
-  const remove = (id, offerId = null) =>
+  const remove = (id, offerId = null) => {
+    const all = get();
+    // removing one line of a bundle removes the whole bundle (picks + gift)
+    const target = offerId ? all.find((i) => i.offerId === offerId) : null;
+    if (target && target.bundleId) {
+      return save(all.filter((i) => i.bundleId !== target.bundleId));
+    }
     save(
-      get().filter((i) =>
+      all.filter((i) =>
         offerId
           ? i.offerId !== offerId
           : !(String(i.id) === String(id) && !i.offerId),
       ),
     );
+  };
 
   const clear = () => save([]);
 
@@ -558,6 +627,7 @@ const PRODUCTS = [
     count,
     add,
     addOffer,
+    addBundle,
     setGrams,
     remove,
     clear,
@@ -570,6 +640,27 @@ const PRODUCTS = [
 ========================= */
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+/* badge text: custom badge, or auto "-25%" when oldPrice is set */
+const badgesFor = (p) => {
+  const list = [];
+  if (p.badge) list.push({ text: p.badge, kind: p.badge });
+  else if (p.oldPrice > p.price) {
+    list.push({
+      text: `-${Math.round((1 - p.price / p.oldPrice) * 100)}%`,
+      kind: "sale",
+    });
+  }
+  if (p.bundle) list.push({ text: p.bundle.badge || "Bundle", kind: "bundle" });
+  return list
+    .map(
+      (b) =>
+        `<span class="pc-badge pc-badge--${String(b.kind)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")}">${b.text}</span>`,
+    )
+    .join("");
+};
 
 const renderProductCard = (p) => {
   const defGrams = Store.defaultGramsFor(p);
@@ -585,6 +676,16 @@ const renderProductCard = (p) => {
         <i class="fa-regular fa-heart"></i>
       </button>
 
+      ${badgesFor(p) ? `<div class="pc-badges">${badgesFor(p)}</div>` : ""}
+      <button
+        class="pc-eye"
+        type="button"
+        data-quick-view
+        aria-label="Quick view ${p.name}"
+      >
+        <i class="fa-regular fa-eye"></i>
+      </button>
+
       <a href="${url}" class="product-card__image-wrap">
         <img
           class="product-card__image"
@@ -598,7 +699,7 @@ const renderProductCard = (p) => {
         <h3 class="product-card__name"><a href="${url}">${p.name}</a></h3>
 
         <p class="product-card__type">${Store.catName(p.cat)}</p>
-        <p class="product-card__price">${p.price.toFixed(2)} EGP <small>/ ${Store.config.baseGrams}g</small></p>
+        <p class="product-card__price">${p.price.toFixed(2)} EGP ${p.oldPrice > p.price ? `<s class="pc-old">${p.oldPrice.toFixed(2)}</s>` : ""}<small>/ ${Store.config.baseGrams}g</small></p>
       </div>
 
       <button class="btn btn--primary btn--sm product-card__add" type="button">
@@ -1028,8 +1129,219 @@ const renderProductCard = (p) => {
 })();
 
 /* =========================
-   8. Products catalog & filters (products.html)
+   7b. Combo Bundles (Multi-Item Offers)
 ========================= */
+(() => {
+  const wrap = $("#comboBundlesGrid");
+  if (
+    !wrap ||
+    typeof Store === "undefined" ||
+    typeof PRODUCTS === "undefined"
+  ) {
+    return;
+  }
+
+  const COMBO_BUNDLES = [
+    {
+      id: "combo-harvest-royal",
+      badge: "Save 200 EGP",
+      title: "Harvest Family Tea & Herbs Box",
+      subtitle: "1kg + 500g + 250g + 250g",
+      image: "images/product/1 original tea.webp",
+      offerPrice: 900,
+      comparePrice: 1100,
+      items: [
+        { productId: "1", grams: 1000 }, // 1kg Original Ceylon Tea
+        { productId: "2", grams: 500 }, // 500g Classic Green Tea
+        { productId: "4", grams: 250 }, // 250g Chamomile & Mint Blend
+        { productId: "9", grams: 250 }, // 250g Whole Cloves
+      ],
+    },
+    {
+      id: "combo-morning-wellness",
+      badge: "Bundle Deal",
+      title: "Daily Ritual & Spice Bundle",
+      subtitle: "500g + 500g + 250g",
+      image: "images/product/5 oolong tea.webp",
+      offerPrice: 650,
+      comparePrice: 790,
+      items: [
+        { productId: "5", grams: 500 }, // 500g High Mountain Oolong
+        { productId: "3", grams: 500 }, // 500g Amber Leaf Tea
+        { productId: "11", grams: 250 }, // 250g Coriander & Fennel Seeds
+      ],
+    },
+    {
+      id: "combo-botanical-box",
+      badge: "Limited Box",
+      title: "Floral & Herbal Collection",
+      subtitle: "500g + 250g + 250g",
+      image: "images/product/6 floral tea.webp",
+      offerPrice: 520,
+      comparePrice: 640,
+      items: [
+        { productId: "6", grams: 500 }, // 500g Rose & Hibiscus Petals
+        { productId: "8", grams: 250 }, // 250g Ceremonial Matcha
+        { productId: "12", grams: 250 }, // 250g Star & Sweet Anise
+      ],
+    },
+  ];
+
+  const bundles = COMBO_BUNDLES.map((b) => {
+    const resolvedItems = (b.items || [])
+      .map((it) => {
+        const prod = Store.byId(it.productId);
+        if (!prod) return null;
+        const grams = Store.clampGrams(it.grams);
+        const regularLinePrice = Store.priceForGrams(prod, grams);
+        return {
+          productId: String(prod.id),
+          name: prod.name,
+          image: prod.image,
+          grams,
+          regularLinePrice,
+        };
+      })
+      .filter(Boolean);
+
+    const calcRegular = resolvedItems.reduce(
+      (sum, i) => sum + i.regularLinePrice,
+      0,
+    );
+    const totalGrams = resolvedItems.reduce((sum, i) => sum + i.grams, 0);
+    const oldPrice =
+      b.comparePrice && b.comparePrice > b.offerPrice
+        ? Number(b.comparePrice)
+        : calcRegular > b.offerPrice
+          ? Number(calcRegular.toFixed(2))
+          : null;
+    const saved = oldPrice
+      ? Math.max(0, Number((oldPrice - b.offerPrice).toFixed(2)))
+      : 0;
+
+    return {
+      ...b,
+      resolvedItems,
+      totalGrams,
+      oldPrice,
+      saved,
+    };
+  }).filter((b) => b.resolvedItems.length > 0);
+
+  if (!bundles.length) return;
+
+  const splitBundlePrice = (items, targetPrice) => {
+    const weights = items.map((i) => i.regularLinePrice || 1);
+    const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+    let allocated = 0;
+
+    return items.map((item, idx) => {
+      const share =
+        idx === items.length - 1
+          ? Number((targetPrice - allocated).toFixed(2))
+          : Number(((targetPrice * weights[idx]) / totalW).toFixed(2));
+      allocated += share;
+      return {
+        productId: item.productId,
+        grams: item.grams,
+        price: share,
+      };
+    });
+  };
+
+  wrap.innerHTML = bundles
+    .map(
+      (b, idx) => `
+      <article class="combo-card" data-bundle-index="${idx}">
+        <div class="combo-card__media">
+          <span class="combo-card__badge">${b.badge || "Bundle"}</span>
+          <img src="${b.image}" alt="${b.title}" loading="lazy" />
+        </div>
+
+        <div class="combo-card__body">
+          <div class="combo-card__top">
+            <span class="combo-card__weight">
+              <i class="fa-solid fa-scale-balanced"></i>
+              Total: ${Store.formatGrams(b.totalGrams)}
+            </span>
+            ${b.saved > 0 ? `<span class="combo-card__save">Save ${Store.money(b.saved)}</span>` : ""}
+          </div>
+
+          <h3 class="combo-card__title">${b.title}</h3>
+
+          <ul class="combo-card__items">
+            ${b.resolvedItems
+              .map(
+                (it) => `
+              <li>
+                <span class="combo-card__item-name">${it.name}</span>
+                <strong class="combo-card__item-qty">${Store.formatGrams(it.grams)}</strong>
+              </li>
+            `,
+              )
+              .join("")}
+          </ul>
+
+          <div class="combo-card__foot">
+            <div class="combo-card__prices">
+              <strong class="combo-card__price">${Store.money(b.offerPrice)}</strong>
+              ${b.oldPrice ? `<del class="combo-card__old">${Store.money(b.oldPrice)}</del>` : ""}
+            </div>
+
+            <button
+              type="button"
+              class="btn btn--primary btn--sm combo-card__add"
+              data-add-combo="${idx}"
+            >
+              Add Bundle <i class="fa-solid fa-bag-shopping"></i>
+            </button>
+          </div>
+        </div>
+      </article>
+    `,
+    )
+    .join("");
+
+  wrap.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-add-combo]");
+    if (!btn) return;
+
+    const bundle = bundles[+btn.dataset.addCombo];
+    if (!bundle || typeof Store.addBundle !== "function") return;
+
+    const img = btn
+      .closest(".combo-card")
+      ?.querySelector(".combo-card__media img");
+    if (typeof Store.fly === "function" && img) {
+      Store.fly(img);
+    }
+
+    const lines = splitBundlePrice(bundle.resolvedItems, bundle.offerPrice);
+    Store.addBundle({
+      id: `${bundle.id}-${Date.now()}`,
+      title: bundle.title,
+      lines,
+    });
+
+    btn.classList.add("is-added");
+    const origHtml = btn.innerHTML;
+    btn.textContent = "Added!";
+    setTimeout(() => {
+      btn.classList.remove("is-added");
+      btn.innerHTML = origHtml;
+    }, 1100);
+
+    if (typeof Store.toast === "function") {
+      Store.toast(`${bundle.title} added to cart`, {
+        img: bundle.image,
+        sub: `${Store.formatGrams(bundle.totalGrams)} • ${Store.money(bundle.offerPrice)}`,
+        link: "cart.html",
+        linkText: "View cart",
+      });
+    }
+  });
+})();
+
 /* =========================
    8. Products catalog & filters (products.html)
 ========================= */
@@ -1435,6 +1747,99 @@ const renderProductCard = (p) => {
     )
     .join("");
 
+  const esc = (v) =>
+    String(v).replace(
+      /[&<>"']/g,
+      (c) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[c],
+    );
+
+  /* ---------- Urgency (countdown / stock / viewers) + bundle markup ---------- */
+  const hasOld = product.oldPrice > product.price;
+  const offerEndTs = product.offerEnds
+    ? new Date(product.offerEnds).getTime()
+    : NaN;
+  const hasStock =
+    Number.isFinite(product.stockGrams) && product.stockGrams > 0;
+  const cdBox = (id, label) =>
+    `<div class="pp-cd__box"><span class="pp-cd__num" id="${id}">00</span><span class="pp-cd__lbl">${label}</span></div>`;
+
+  const urgencyHTML =
+    Number.isFinite(offerEndTs) || hasStock || product.viewers != null
+      ? `
+    <div class="pp-urgency">
+      ${
+        Number.isFinite(offerEndTs)
+          ? `
+      <div class="pp-cd" id="ppCountdown">
+        <span class="pp-cd__title"><i class="fa-regular fa-clock" aria-hidden="true"></i> Offer ends in</span>
+        <div class="pp-cd__boxes" role="timer" aria-live="off">
+          ${cdBox("cdD", "Days")}<span class="pp-cd__sep">:</span>${cdBox("cdH", "Hours")}<span class="pp-cd__sep">:</span>${cdBox("cdM", "Min")}<span class="pp-cd__sep">:</span>${cdBox("cdS", "Sec")}
+        </div>
+      </div>`
+          : ""
+      }
+      ${
+        hasStock
+          ? `
+      <div class="pp-stock${product.stockGrams <= 1000 ? " is-critical" : ""}">
+        <span class="pp-stock__text"><i class="fa-solid fa-fire-flame-curved" aria-hidden="true"></i> ${product.stockGrams <= 3000 ? `Only <b>${Store.formatGrams(product.stockGrams)}</b> left in stock` : "In stock"}</span>
+        <div class="pp-stock__bar"><span style="width:${Math.min(100, (product.stockGrams / 3000) * 100)}%"></span></div>
+      </div>`
+          : ""
+      }
+      ${
+        product.viewers != null
+          ? `<p class="pp-viewers"><span class="pp-viewers__dot" aria-hidden="true"></span><b>${product.viewers}</b> people are viewing this right now</p>`
+          : ""
+      }
+    </div>`
+      : "";
+
+  const bundle = product.bundle || null;
+  const bPicks = bundle ? bundle.picks || 2 : 0;
+  const bGrams = bundle ? bundle.grams || 100 : 0;
+  const pickPool = bundle
+    ? (bundle.pickIds && bundle.pickIds.length
+        ? bundle.pickIds
+        : [
+            product.id,
+            ...PRODUCTS.filter(
+              (p) => p.id !== product.id && p.cat === product.cat,
+            )
+              .slice(0, 5)
+              .map((p) => p.id),
+          ]
+      )
+        .map((id) => Store.byId(id))
+        .filter(Boolean)
+    : [];
+  const bGifts = bundle
+    ? (bundle.giftIds || []).map((id) => Store.byId(id)).filter(Boolean)
+    : [];
+  const bGiftGrams = bundle ? bundle.giftGrams || 50 : 0;
+
+  const bundleHTML = bundle
+    ? `
+    <div class="bp" id="ppBundle">
+      <div class="bp-head">
+        <span class="bp-tag">Bundle offer</span>
+        <strong class="bp-title">Choose ${bPicks} × ${Store.formatGrams(bGrams)} for ${Store.money(bundle.price)}${bGifts.length ? " + free gift" : ""}</strong>
+        <span class="bp-save" id="bpSave"></span>
+      </div>
+      <div class="bp-progress" aria-hidden="true"><span id="bpBar"></span></div>
+      <div class="bp-slots" id="bpSlots"></div>
+      <div class="bp-panel-wrap" id="bpPanel" aria-live="polite"></div>
+      <div class="bp-foot" id="bpFoot"></div>
+    </div>`
+    : "";
+
   document.title = `${product.name} | Harvest`;
   if ($("#pdTitle")) $("#pdTitle").textContent = product.name;
   if ($("#pdCrumbCat")) {
@@ -1452,8 +1857,10 @@ const renderProductCard = (p) => {
 
       <div class="pd__info">
         <span class="pd__cat">${Store.catName(product.cat)}</span>
+        ${badgesFor(product) ? `<div class="pc-badges pc-badges--inline">${badgesFor(product)}</div>` : ""}
         <h2 class="pd__name">${product.name}</h2>
-        <p class="pd__base-rate">Base price: <strong>${Store.money(product.price)}</strong> per ${Store.config.baseGrams}g</p>
+        <p class="pd__base-rate">Base price: <strong>${Store.money(product.price)}</strong> ${hasOld ? `<s class="pc-old">${Store.money(product.oldPrice)}</s> ` : ""}per ${Store.config.baseGrams}g</p>
+        ${urgencyHTML}
         <p class="pd__desc">${product.desc || "Freshly sourced natural botanicals weighed to order."}</p>
 
         <div class="pd__grams-box">
@@ -1521,9 +1928,70 @@ const renderProductCard = (p) => {
             <i class="fa-regular fa-heart"></i> <span>Save</span>
           </button>
         </div>
+
+        ${bundleHTML}
       </div>
     </div>
   `;
+
+  /* ---------- Video + Description (side by side) and Reviews ---------- */
+  const longDesc =
+    product.longDesc ||
+    product.desc ||
+    "Freshly sourced natural botanicals weighed to order.";
+
+  detailWrap.closest("section")?.insertAdjacentHTML(
+    "afterend",
+    `
+    <section class="hv-block" id="hvMedia">
+      <div class="container">
+        <div class="hv-media${product.videoOrientation === "portrait" ? " is-portrait" : ""}" id="hvMediaBox">
+          <div class="hv-media__grid">
+            <div class="hv-media__video">
+              <div class="hv-video" id="hvVideoFrame">
+                <video controls preload="metadata" playsinline poster="${product.image}" id="hvVideo">
+                  <source src="${esc(product.video || `videos/${product.id}.mp4`)}" type="video/mp4" />
+                </video>
+              </div>
+            </div>
+            <div class="hv-media__text">
+              <h2 class="hv-h2">Description</h2>
+              <p>${esc(longDesc)}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hv-block" id="reviews">
+      <div class="container">
+        <h2 class="hv-h2">Customer reviews</h2>
+        <div class="hv-reviews__grid">
+          <div id="rvSummary"></div>
+          <form class="rv-form" id="rvForm" novalidate>
+            <h3>Write a review</h3>
+            <div class="rv-stars-input" id="rvStarsInput" role="radiogroup" aria-label="Your rating">
+              ${[1, 2, 3, 4, 5]
+                .map(
+                  (i) =>
+                    `<button type="button" role="radio" aria-checked="false" aria-label="${i} star${i > 1 ? "s" : ""}" data-star="${i}"><i class="fa-regular fa-star"></i></button>`,
+                )
+                .join("")}
+            </div>
+            <label class="rv-field">Your name
+              <input id="rvName" type="text" maxlength="40" placeholder="Your name" required />
+            </label>
+            <label class="rv-field">Your review
+              <textarea id="rvText" rows="4" maxlength="600" placeholder="How was the taste and quality?" required></textarea>
+            </label>
+            <p class="rv-error" id="rvError" role="alert" hidden></p>
+            <button type="submit" class="btn btn--primary rv-submit">Submit review</button>
+          </form>
+        </div>
+        <div class="rv-list" id="rvList"></div>
+      </div>
+    </section>`,
+  );
 
   const gramsInput = $("#pdGramsInput");
   const qtyInput = $("#pdQtyInput");
@@ -1596,6 +2064,15 @@ const renderProductCard = (p) => {
 
   addBtn?.addEventListener("click", () => {
     const fullGrams = totalSelectionGrams();
+    if (hasStock && fullGrams > product.stockGrams) {
+      Store.toast(
+        `Only ${Store.formatGrams(product.stockGrams)} left in stock`,
+        {
+          type: "error",
+        },
+      );
+      return;
+    }
     const added = Store.add(product.id, fullGrams);
     Store.fly($("#pdImg"));
     Store.toast(`${product.name} (${Store.formatGrams(added)}) added to cart`, {
@@ -1619,6 +2096,393 @@ const renderProductCard = (p) => {
 
   window.addEventListener("wish:change", syncSingleWish);
   syncSingleWish();
+
+  /* ---------- Countdown ---------- */
+  if (Number.isFinite(offerEndTs)) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const setCd = (id, v) => {
+      const el = $(id);
+      if (el && el.textContent !== v) {
+        el.textContent = v;
+        el.classList.remove("is-tick");
+        void el.offsetWidth;
+        el.classList.add("is-tick");
+      }
+    };
+    let cdTimer;
+    const tick = () => {
+      const diff = offerEndTs - Date.now();
+      if (diff <= 0) {
+        clearInterval(cdTimer);
+        const box = $("#ppCountdown");
+        if (box)
+          box.innerHTML = `<span class="pp-cd__title">This offer has ended</span>`;
+        return;
+      }
+      const sec = Math.floor(diff / 1000);
+      setCd("#cdD", pad(Math.floor(sec / 86400)));
+      setCd("#cdH", pad(Math.floor((sec % 86400) / 3600)));
+      setCd("#cdM", pad(Math.floor((sec % 3600) / 60)));
+      setCd("#cdS", pad(sec % 60));
+    };
+    tick();
+    cdTimer = setInterval(tick, 1000);
+  }
+
+  /* ---------- Add-to-cart attention shake ---------- */
+  if (addBtn) {
+    const attn = () => {
+      if (document.hidden || addBtn.matches(":hover")) return;
+      addBtn.classList.remove("is-attn");
+      void addBtn.offsetWidth;
+      addBtn.classList.add("is-attn");
+    };
+    addBtn.addEventListener("animationend", (e) => {
+      if (e.animationName === "pp-attention")
+        addBtn.classList.remove("is-attn");
+    });
+    setTimeout(attn, 2200);
+    setInterval(attn, 4500);
+  }
+
+  /* ---------- Bundle builder (pick products, then a free gift) ---------- */
+  if (bundle && pickPool.length) {
+    const hasGift = bGifts.length > 0;
+    const stepCount = bPicks + (hasGift ? 1 : 0);
+    const picks = Array.from(
+      { length: bPicks },
+      (_, i) => pickPool[i % pickPool.length].id,
+    );
+    let gift = bGifts[0] || null;
+    let step = 0;
+
+    const root = $("#ppBundle");
+    const slotsEl = $("#bpSlots");
+    const panelEl = $("#bpPanel");
+    const footEl = $("#bpFoot");
+    const barEl = $("#bpBar");
+    const saveEl = $("#bpSave");
+
+    const normalTotal = () =>
+      picks.reduce(
+        (s, id) => s + Store.priceForGrams(Store.byId(id), bGrams),
+        0,
+      );
+
+    const renderSlots = () => {
+      const items = picks.map((id, i) => {
+        const p = Store.byId(id);
+        return {
+          label: `Pick ${i + 1}`,
+          img: p.image,
+          meta: `${p.name} · ${bGrams}g`,
+        };
+      });
+      if (hasGift && gift) {
+        items.push({
+          label: "Free gift",
+          img: gift.image,
+          meta: `${gift.name} · ${bGiftGrams}g`,
+          gift: true,
+        });
+      }
+      slotsEl.innerHTML = items
+        .map(
+          (it, i) => `
+        <button type="button" class="bp-slot${i === step ? " is-active" : ""}${it.gift ? " is-gift" : ""}" data-step="${i}">
+          <span class="bp-slot__img"><img src="${it.img}" alt="" /></span>
+          <span class="bp-slot__label">${it.label}</span>
+          <span class="bp-slot__meta">${esc(it.meta)}</span>
+        </button>`,
+        )
+        .join("");
+      barEl.style.width = `${((step + 1) / stepCount) * 100}%`;
+      const saved = normalTotal() - bundle.price;
+      saveEl.innerHTML =
+        saved > 0
+          ? `<s>${Store.money(normalTotal())}</s> Save ${Store.money(saved)}`
+          : "";
+    };
+
+    const tile = (p, selected, dataAttr, priceHtml) => `
+      <button type="button" class="bp-gift${selected ? " is-selected" : ""}" ${dataAttr}="${p.id}">
+        <span class="bp-gift__img"><img src="${p.image}" alt="" loading="lazy" /></span>
+        <span class="bp-gift__name">${esc(p.name)}</span>
+        <span class="bp-gift__price">${priceHtml}</span>
+        <i class="fa-solid fa-check bp-check" aria-hidden="true"></i>
+      </button>`;
+
+    const renderPanel = (animate) => {
+      const cls = `bp-panel${animate ? " is-entering" : ""}`;
+      if (step < bPicks) {
+        panelEl.innerHTML = `
+          <div class="${cls}">
+            <div class="bp-panel__top">
+              <h4>Choose product ${step + 1} (${Store.formatGrams(bGrams)})</h4>
+              ${step > 0 ? `<button type="button" class="bp-copy" data-copy>Same as pick ${step}</button>` : ""}
+            </div>
+            <div class="bp-gifts" id="bpPicks">
+              ${pickPool
+                .map((p) =>
+                  tile(
+                    p,
+                    p.id === picks[step],
+                    "data-pick",
+                    `${Store.money(Store.priceForGrams(p, bGrams))}`,
+                  ),
+                )
+                .join("")}
+            </div>
+          </div>`;
+      } else {
+        panelEl.innerHTML = `
+          <div class="${cls}">
+            <div class="bp-panel__top"><h4>Pick your free gift (${Store.formatGrams(bGiftGrams)})</h4></div>
+            <div class="bp-gifts" id="bpGifts">
+              ${bGifts
+                .map((g) =>
+                  tile(
+                    g,
+                    g.id === gift.id,
+                    "data-gift",
+                    `<s>${Store.money(Store.priceForGrams(g, bGiftGrams))}</s> <b>FREE</b>`,
+                  ),
+                )
+                .join("")}
+            </div>
+          </div>`;
+      }
+    };
+
+    const renderFoot = () => {
+      const last = step === stepCount - 1;
+      const nextLabel = step + 1 < bPicks ? `Pick ${step + 2}` : "Choose gift";
+      footEl.innerHTML = `
+        ${step > 0 ? `<button type="button" class="bp-back" data-back><i class="fa-solid fa-arrow-left"></i> Back</button>` : "<span></span>"}
+        <button type="button" class="bp-go${last ? " is-final" : ""}" data-next>
+          ${last ? `Add bundle — ${Store.money(bundle.price)}` : `Next: ${nextLabel} <i class="fa-solid fa-arrow-right"></i>`}
+        </button>`;
+    };
+
+    const goTo = (n) => {
+      step = Math.max(0, Math.min(stepCount - 1, n));
+      renderSlots();
+      renderPanel(true);
+      renderFoot();
+    };
+
+    const addBundle = () => {
+      // split the bundle price across picks by their regular price
+      const regs = picks.map((id) =>
+        Store.priceForGrams(Store.byId(id), bGrams),
+      );
+      const sum = regs.reduce((a, b) => a + b, 0) || 1;
+      let used = 0;
+      const lines = picks.map((id, i) => {
+        const price =
+          i === picks.length - 1
+            ? Number((bundle.price - used).toFixed(2))
+            : Number(((bundle.price * regs[i]) / sum).toFixed(2));
+        used += price;
+        return { productId: id, grams: bGrams, price };
+      });
+      if (gift)
+        lines.push({
+          productId: gift.id,
+          grams: bGiftGrams,
+          price: 0,
+          free: true,
+        });
+
+      Store.addBundle({
+        id: `bundle-${product.id}-${picks.join("+")}-${gift ? gift.id : "x"}`,
+        title: `Bundle: ${bundle.badge || `Buy ${bPicks}`}`,
+        lines,
+      });
+      Store.fly($("#pdImg"));
+      Store.toast(`Bundle added to cart`, {
+        img: product.image,
+        sub: `${bPicks} × ${Store.formatGrams(bGrams)}${gift ? ` + free ${gift.name}` : ""}`,
+        link: "cart.html",
+        linkText: "View cart",
+      });
+    };
+
+    root.addEventListener("click", (e) => {
+      const slot = e.target.closest(".bp-slot");
+      if (slot) return goTo(Number(slot.dataset.step));
+      if (e.target.closest("[data-back]")) return goTo(step - 1);
+      if (e.target.closest("[data-next]")) {
+        return step < stepCount - 1 ? goTo(step + 1) : addBundle();
+      }
+      if (e.target.closest("[data-copy]")) {
+        picks[step] = picks[step - 1];
+        renderSlots();
+        renderPanel(false);
+        return;
+      }
+      const pk = e.target.closest("[data-pick]");
+      if (pk) {
+        picks[step] = pk.dataset.pick;
+        $$("#bpPicks .bp-gift").forEach((b) =>
+          b.classList.toggle("is-selected", b === pk),
+        );
+        renderSlots();
+        return;
+      }
+      const g = e.target.closest("[data-gift]");
+      if (g) {
+        gift = bGifts.find((x) => x.id === g.dataset.gift) || gift;
+        $$("#bpGifts .bp-gift").forEach((b) =>
+          b.classList.toggle("is-selected", b === g),
+        );
+        renderSlots();
+      }
+    });
+
+    renderSlots();
+    renderPanel(false);
+    renderFoot();
+  }
+
+  /* ---------- Video orientation: reel (portrait) vs wide ---------- */
+  const hvVid = $("#hvVideo");
+  if (hvVid) {
+    hvVid.querySelector("source")?.addEventListener("error", () => {
+      const frame = $("#hvVideoFrame");
+      if (frame) {
+        frame.innerHTML = `<div class="hv-video__empty"><i class="fa-regular fa-circle-play" aria-hidden="true"></i><p>Video coming soon</p></div>`;
+      }
+    });
+    if (!product.videoOrientation) {
+      hvVid.addEventListener("loadedmetadata", () => {
+        $("#hvMediaBox")?.classList.toggle(
+          "is-portrait",
+          hvVid.videoHeight > hvVid.videoWidth,
+        );
+      });
+    }
+  }
+
+  /* ---------- Reviews (saved in this browser; connect a backend later) ---------- */
+  const rvKey = `harvestReviews_${product.id}`;
+  const rvLoad = () => {
+    try {
+      const r = JSON.parse(localStorage.getItem(rvKey));
+      return Array.isArray(r) ? r : [];
+    } catch {
+      return [];
+    }
+  };
+  const rvSave = (list) => {
+    try {
+      localStorage.setItem(rvKey, JSON.stringify(list));
+    } catch {}
+  };
+  const rvStars = (n) =>
+    [1, 2, 3, 4, 5]
+      .map(
+        (i) =>
+          `<i class="fa-${i <= Math.round(n) ? "solid" : "regular"} fa-star" aria-hidden="true"></i>`,
+      )
+      .join("");
+
+  let rvRating = 0;
+  const rvBtns = $$("#rvStarsInput button");
+  const rvPaint = (n) =>
+    rvBtns.forEach((b, i) => {
+      b.querySelector("i").className =
+        `fa-${i < n ? "solid" : "regular"} fa-star`;
+      b.setAttribute("aria-checked", String(i + 1 === rvRating));
+    });
+  $("#rvStarsInput")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-star]");
+    if (!b) return;
+    rvRating = Number(b.dataset.star);
+    rvPaint(rvRating);
+  });
+  rvBtns.forEach((b, i) => {
+    b.addEventListener("mouseenter", () => rvPaint(i + 1));
+    b.addEventListener("mouseleave", () => rvPaint(rvRating));
+  });
+
+  const rvRender = () => {
+    const list = rvLoad();
+    const count = list.length;
+    const avg = count ? list.reduce((a, r) => a + r.rating, 0) / count : 0;
+    const bars = [5, 4, 3, 2, 1]
+      .map((n) => {
+        const c = list.filter((r) => r.rating === n).length;
+        const pct = count ? Math.round((c / count) * 100) : 0;
+        return `<div class="rv-bar"><span>${n}</span><i class="fa-solid fa-star" aria-hidden="true"></i><div class="rv-bar__track"><div class="rv-bar__fill" style="width:${pct}%"></div></div><span class="rv-bar__n">${c}</span></div>`;
+      })
+      .join("");
+    $("#rvSummary").innerHTML = `
+      <div class="rv-avg">
+        <strong>${count ? avg.toFixed(1) : "–"}</strong>
+        <div><div class="rv-stars">${rvStars(avg)}</div><span>${count} ${count === 1 ? "review" : "reviews"}</span></div>
+      </div>
+      ${bars}`;
+    $("#rvList").innerHTML = count
+      ? list
+          .map(
+            (r) => `
+          <article class="rv-item">
+            <header><strong>${esc(r.name)}</strong><time>${esc(r.date)}</time></header>
+            <div class="rv-stars">${rvStars(r.rating)}</div>
+            <p>${esc(r.text)}</p>
+          </article>`,
+          )
+          .join("")
+      : `<p class="rv-empty">Be the first to review this product.</p>`;
+  };
+  rvRender();
+
+  $("#rvForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#rvName").value.trim();
+    const text = $("#rvText").value.trim();
+    const err = $("#rvError");
+    if (!rvRating || !name || !text) {
+      err.textContent = !rvRating
+        ? "Please choose a star rating."
+        : "Please add your name and review.";
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+    const list = rvLoad();
+    list.unshift({
+      name,
+      text,
+      rating: rvRating,
+      date: new Date().toLocaleDateString("en-GB"),
+    });
+    rvSave(list);
+    e.target.reset();
+    rvRating = 0;
+    rvPaint(0);
+    rvRender();
+    Store.toast("Thank you!", { sub: "Your review was added." });
+  });
+
+  /* ---------- Reveal sections on scroll ---------- */
+  const revealEls = [...$$(".hv-block"), ...$$(".related-products")];
+  revealEls.forEach((el) => el.classList.add("reveal"));
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((en) => {
+          if (!en.isIntersecting) return;
+          en.target.classList.add("is-in");
+          io.unobserve(en.target);
+        }),
+      { threshold: 0.12 },
+    );
+    revealEls.forEach((el) => io.observe(el));
+  } else {
+    revealEls.forEach((el) => el.classList.add("is-in"));
+  }
 
   /* ---------- Related Products ---------- */
   const relatedGrid = $("#relatedGrid");
@@ -1677,6 +2541,7 @@ const renderProductCard = (p) => {
           id: String(prod.id),
           offerId: i.offerId || null,
           offerLabel: i.offerLabel || null,
+          locked: !!i.locked,
           grams,
           linePrice,
         };
@@ -1717,7 +2582,10 @@ const renderProductCard = (p) => {
                 : `${S.money(p.price)} per ${S.config.baseGrams}g`
             }</span>
           </div>
-          <div class="qty qty--grams" role="group" aria-label="Weight in grams">
+          ${
+            p.locked
+              ? `<div class="ci__locked"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${p.grams}g</div>`
+              : `          <div class="qty qty--grams" role="group" aria-label="Weight in grams">
             <button type="button" data-act="dec" aria-label="Decrease grams"><i class="fa-solid fa-minus"></i></button>
             <input
               type="number"
@@ -1729,8 +2597,9 @@ const renderProductCard = (p) => {
             />
             <span class="qty__unit">g</span>
             <button type="button" data-act="inc" aria-label="Increase grams"><i class="fa-solid fa-plus"></i></button>
-          </div>
-          <strong class="ci__total">${S.money(p.linePrice)}</strong>
+          </div>`
+          }
+          <strong class="ci__total">${p.linePrice === 0 ? "FREE" : S.money(p.linePrice)}</strong>
           <button type="button" class="ci__rm" data-act="rm"><i class="fa-regular fa-trash-can"></i><span>Remove</span></button>
         </article>`,
           )
@@ -1768,7 +2637,7 @@ const renderProductCard = (p) => {
       $("#recap").innerHTML = t.items
         .map(
           (p) => `
-        <li><img src="${p.image}" alt="" /><span>${p.name} <small>(${p.grams}g)</small></span><b>${S.money(p.linePrice)}</b></li>`,
+        <li><img src="${p.image}" alt="" /><span>${p.name} <small>(${p.grams}g)</small></span><b>${p.linePrice === 0 ? "FREE" : S.money(p.linePrice)}</b></li>`,
         )
         .join("");
     }
@@ -1788,7 +2657,7 @@ const renderProductCard = (p) => {
       });
 
     if (b.dataset.act === "rm") {
-      S.remove(id);
+      S.remove(id, b.closest(".ci").dataset.offerId || null);
       gone();
     }
     if (b.dataset.act === "inc" && it) {
@@ -2065,6 +2934,7 @@ const renderProductCard = (p) => {
   const preloader = $("#preloader");
   const salePopup = $("#salePopup");
   const POPUP_DELAY_MS = 900;
+  let shownOnceOnLoad = false;
 
   const hidePreloader = () => {
     if (!preloader) return;
@@ -2075,7 +2945,8 @@ const renderProductCard = (p) => {
   };
 
   const openSalePopup = () => {
-    if (!salePopup) return;
+    if (!salePopup || shownOnceOnLoad) return;
+    shownOnceOnLoad = true;
     salePopup.hidden = false;
     requestAnimationFrame(() => {
       salePopup.classList.add("is-open");
@@ -2092,9 +2963,12 @@ const renderProductCard = (p) => {
     }, 320);
   };
 
+  let initHandled = false;
   const onInitialReady = () => {
+    if (initHandled) return;
+    initHandled = true;
     hidePreloader();
-    if (salePopup) {
+    if (salePopup && !shownOnceOnLoad) {
       setTimeout(openSalePopup, POPUP_DELAY_MS);
     }
   };
@@ -2989,4 +3863,316 @@ const renderProductCard = (p) => {
     close: closeAuthPopup,
     user: getCurrentUser,
   };
+})();
+
+/* =========================
+   16. Quick view popup (eye button on product cards)
+========================= */
+(() => {
+  let el = null;
+  let st = null; // { p, grams }
+
+  const maxFor = (p) =>
+    Number.isFinite(p.stockGrams)
+      ? Math.min(Store.config.maxGrams, p.stockGrams)
+      : Store.config.maxGrams;
+  const clampQv = (p, g) => {
+    const n = parseInt(g, 10);
+    const base = Number.isNaN(n) ? Store.defaultGramsFor(p) : n;
+    return Math.max(Store.config.minGrams, Math.min(maxFor(p), base));
+  };
+
+  const render = () => {
+    const { p, grams } = st;
+    $("#qvGrams").value = grams;
+    $("#qvTotal").textContent = Store.money(Store.priceForGrams(p, grams));
+    $("#qvWeight").textContent = Store.formatGrams(grams);
+    $$("#qvChips .gram-chip").forEach((c) =>
+      c.classList.toggle("active", +c.dataset.grams === grams),
+    );
+  };
+
+  const build = () => {
+    el = document.createElement("div");
+    el.className = "qv";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-modal", "true");
+    el.setAttribute("aria-hidden", "true");
+    el.innerHTML = `
+      <div class="qv__backdrop" data-qv-close></div>
+      <div class="qv__card">
+        <button type="button" class="qv__close" data-qv-close aria-label="Close quick view">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="qv__media"><div class="qv__stage"><img id="qvImg" src="" alt="" /></div></div>
+        <div class="qv__info">
+          <div class="pc-badges pc-badges--inline" id="qvBadges"></div>
+          <span class="qv__brand" id="qvCat"></span>
+          <h3 class="qv__name" id="qvName"></h3>
+          <p class="qv__price" id="qvPrice"></p>
+          <p class="qv__desc" id="qvDesc"></p>
+          <div class="qv__group">
+            <span class="qv__label">Weight</span>
+            <div class="pd__presets" id="qvChips"></div>
+            <div class="qv__stepper">
+              <div class="qty qty--grams" role="group" aria-label="Weight in grams">
+                <button type="button" id="qvDec" aria-label="Decrease grams"><i class="fa-solid fa-minus"></i></button>
+                <input type="number" id="qvGrams" min="${Store.config.minGrams}" max="${Store.config.maxGrams}" step="${Store.config.stepGrams}" />
+                <span class="qty__unit">g</span>
+                <button type="button" id="qvInc" aria-label="Increase grams"><i class="fa-solid fa-plus"></i></button>
+              </div>
+              <span class="qv__weight" id="qvWeight"></span>
+            </div>
+          </div>
+          <button type="button" class="qv__add" id="qvAdd">
+            <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+            Add To Cart — <span id="qvTotal"></span>
+          </button>
+          <a class="qv__more" id="qvMore" href="#">View full details <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+      </div>`;
+    document.body.appendChild(el);
+
+    el.addEventListener("click", (e) => {
+      if (e.target.closest("[data-qv-close]")) return close();
+      const chip = e.target.closest("[data-grams]");
+      if (chip) {
+        st.grams = clampQv(st.p, chip.dataset.grams);
+        return render();
+      }
+      if (e.target.closest("#qvDec")) {
+        st.grams = clampQv(st.p, st.grams - Store.config.stepGrams);
+        return render();
+      }
+      if (e.target.closest("#qvInc")) {
+        st.grams = clampQv(st.p, st.grams + Store.config.stepGrams);
+        return render();
+      }
+      if (e.target.closest("#qvAdd")) {
+        const { p, grams } = st;
+        const img = $("#qvImg");
+        Store.fly(img);
+        close();
+        const added = Store.add(p.id, grams);
+        Store.toast(`${p.name} (${Store.formatGrams(added)}) added to cart`, {
+          img: p.image,
+          sub: `Total weight in cart: ${Store.formatGrams(Store.totalGrams())}`,
+          link: "cart.html",
+          linkText: "View cart",
+        });
+      }
+    });
+    $("#qvGrams").addEventListener("change", (e) => {
+      st.grams = clampQv(st.p, e.target.value);
+      render();
+    });
+  };
+
+  const open = (p) => {
+    if (!el) build();
+    st = { p, grams: clampQv(p, Store.defaultGramsFor(p)) };
+    const hasOld = p.oldPrice > p.price;
+    $("#qvImg").src = p.image;
+    $("#qvImg").alt = p.name;
+    $("#qvBadges").innerHTML = badgesFor(p);
+    $("#qvCat").textContent = Store.catName(p.cat);
+    $("#qvName").textContent = p.name;
+    $("#qvPrice").innerHTML =
+      `${Store.money(p.price)} <small>/ ${Store.config.baseGrams}g</small>` +
+      (hasOld ? ` <s>${Store.money(p.oldPrice)}</s>` : "");
+    $("#qvDesc").textContent = p.desc || "";
+    $("#qvMore").href = Store.productUrl(p.id);
+    $("#qvChips").innerHTML = Store.config.presets
+      .filter((g) => g <= maxFor(p))
+      .map(
+        (g) =>
+          `<button type="button" class="gram-chip" data-grams="${g}">${g >= 1000 ? `${g / 1000}kg` : `${g}g`}</button>`,
+      )
+      .join("");
+    render();
+    el.classList.add("is-open");
+    el.setAttribute("aria-hidden", "false");
+    document.body.classList.add("no-scroll");
+    el.querySelector(".qv__close")?.focus();
+  };
+
+  const close = () => {
+    if (!el) return;
+    el.classList.remove("is-open");
+    el.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("no-scroll");
+  };
+
+  document.addEventListener("click", (e) => {
+    const eye = e.target.closest("[data-quick-view]");
+    if (!eye) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const card = eye.closest(".product-card");
+    const p = card && Store.byId(card.dataset.id);
+    if (p) open(p);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && el?.classList.contains("is-open")) close();
+  });
+})();
+
+//=======================
+// 17. Recent Purchase Popup (Social Proof)
+//=======================
+(() => {
+  const defaultPurchases = [
+    {
+      productId: "1",
+      buyer: "Nourhan",
+      city: "Cairo",
+      minutesAgo: 12,
+    },
+    {
+      productId: "5",
+      buyer: "Karim",
+      city: "Giza",
+      minutesAgo: 25,
+    },
+    {
+      productId: "8",
+      buyer: "Salma",
+      city: "Alexandria",
+      minutesAgo: 41,
+    },
+    {
+      productId: "4",
+      buyer: "Youssef",
+      city: "Mansoura",
+      minutesAgo: 58,
+    },
+  ];
+
+  const purchases =
+    Array.isArray(window.WANDA_RECENT_PURCHASES) &&
+    window.WANDA_RECENT_PURCHASES.length
+      ? window.WANDA_RECENT_PURCHASES
+      : defaultPurchases;
+
+  const catalogProducts =
+    Array.isArray(window.WANDA_PRODUCTS) && window.WANDA_PRODUCTS.length
+      ? window.WANDA_PRODUCTS
+      : typeof PRODUCTS !== "undefined" && Array.isArray(PRODUCTS)
+        ? PRODUCTS
+        : [];
+
+  if (
+    !Array.isArray(purchases) ||
+    purchases.length === 0 ||
+    catalogProducts.length === 0
+  ) {
+    return;
+  }
+
+  const DISPLAY_MS = 4000; // مدة ظهور الـ popup
+  const INTERVAL_MS = 8000; // المدة بين كل مرة والتانية
+  const INITIAL_DELAY_MS = 4500; // أول ظهور بعد فتح الصفحة
+
+  const proof = document.createElement("aside");
+  proof.className = "proof";
+  proof.setAttribute("aria-live", "polite");
+  proof.style.setProperty("--proof-ms", `${DISPLAY_MS}ms`);
+  document.body.appendChild(proof);
+
+  let index = 0;
+  let hideTimer = null;
+  let nextTimer = null;
+  let dismissed = false;
+
+  const formatTime = (mins) => {
+    if (!mins || mins < 1) return "Just now";
+    if (mins < 60) return `${mins} minutes ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs} ${hrs === 1 ? "hour" : "hours"} ago`;
+  };
+
+  const getProductImage = (product) => {
+    if (Array.isArray(product.image)) return product.image[0] || "";
+    return product.image || "";
+  };
+
+  const getProductHref = (id) =>
+    typeof Store !== "undefined" && typeof Store.productUrl === "function"
+      ? Store.productUrl(id)
+      : `product.html?id=${encodeURIComponent(id)}`;
+
+  const hide = () => {
+    proof.classList.remove("is-visible", "is-paused");
+    clearTimeout(hideTimer);
+    if (!dismissed) {
+      nextTimer = setTimeout(showNext, INTERVAL_MS);
+    }
+  };
+
+  const showNext = () => {
+    if (dismissed) return;
+
+    const entry = purchases[index % purchases.length];
+    index++;
+
+    const product = catalogProducts.find(
+      (p) => String(p._id ?? p.id) === String(entry.productId),
+    );
+    if (!product) {
+      nextTimer = setTimeout(showNext, 1000);
+      return;
+    }
+
+    const prodId = String(product._id ?? product.id);
+    const imgSrc = getProductImage(product);
+    const buyer = entry.buyer || "Someone";
+    const city = entry.city ? ` in ${entry.city}` : "";
+
+    proof.innerHTML = `
+      <a class="proof__link" href="${getProductHref(prodId)}">
+        <div class="proof__img">
+          <img src="${imgSrc}" alt="${product.name}" loading="lazy" />
+        </div>
+        <div class="proof__body">
+          <p class="proof__who"><b>${buyer}</b>${city} purchased</p>
+          <p class="proof__name">${product.name}</p>
+          <p class="proof__time"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>${formatTime(entry.minutesAgo)}</p>
+        </div>
+      </a>
+      <button type="button" class="proof__close" aria-label="Close notification">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <span class="proof__bar" aria-hidden="true"></span>
+    `;
+
+    // إعادة تشغيل أنيميشن الشريط السفلي
+    void proof.offsetWidth;
+    proof.classList.add("is-visible");
+
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, DISPLAY_MS);
+  };
+
+  // إيقاف المؤقت مؤقتاً عند الوقوف بالماوس على الـ popup
+  proof.addEventListener("mouseenter", () => {
+    proof.classList.add("is-paused");
+    clearTimeout(hideTimer);
+  });
+
+  proof.addEventListener("mouseleave", () => {
+    if (!proof.classList.contains("is-visible")) return;
+    proof.classList.remove("is-paused");
+    hideTimer = setTimeout(hide, 2500);
+  });
+
+  // زر الإغلاق
+  proof.addEventListener("click", (e) => {
+    if (!e.target.closest(".proof__close")) return;
+    e.preventDefault();
+    dismissed = true;
+    clearTimeout(nextTimer);
+    hide();
+  });
+
+  nextTimer = setTimeout(showNext, INITIAL_DELAY_MS);
 })();

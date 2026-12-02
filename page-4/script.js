@@ -19,6 +19,121 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 // تنسيق السعر بالجنيه المصري
 const formatPrice = (n) => `${Number(n || 0).toLocaleString("en-US")} ج.م`;
 
+// حماية النصوص من HTML injection عند الرسم بالـ template strings
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+
+/* ---------- نظام البادجات (Badges) ----------
+   - product.badge     : نص البادج (مثال: "-25%" أو "عرض خاص")
+   - product.badgeType : اختياري لتحديد اللون صراحةً: sale | offer | new | best
+   - لو مفيش badge والمنتج عليه خصم (oldPrice > price) بيتحسب بادج -X% تلقائياً
+   - لو المنتج عليه bundle بيظهر بادج الباقة جنب البادج الأساسي */
+const badgeKind = (text = "") => {
+  const t = String(text).trim();
+  if (t.startsWith("-") || t.includes("%")) return "sale";
+  if (t.includes("عرض")) return "offer";
+  if (t.includes("جديد")) return "new";
+  if (t.includes("الأكثر") || t.includes("مبيعاً")) return "best";
+  return "default";
+};
+
+const buildBadges = (item, wrapClass = "product-badges") => {
+  const list = [];
+  if (item.badge) {
+    list.push({
+      text: item.badge,
+      kind: item.badgeType || badgeKind(item.badge),
+    });
+  } else if (Number(item.oldPrice) > Number(item.price)) {
+    const pct = Math.round((1 - item.price / item.oldPrice) * 100);
+    list.push({ text: `-${pct}%`, kind: "sale" });
+  }
+  if (item.bundle) {
+    list.push({ text: item.bundle.badge || "باقة توفير", kind: "bundle" });
+  }
+  if (!list.length) return "";
+  return `<div class="${wrapClass}">${list
+    .map(
+      (b) =>
+        `<span class="product-badge product-badge--${b.kind}">${esc(b.text)}</span>`,
+    )
+    .join("")}</div>`;
+};
+
+/* ---------- الصور والألوان والفئات الافتراضية لأى منتج ----------
+   بتتستخدم فى صفحة المنتج وفى اختيار قطع الباقة والهدية */
+const getProductOptions = (p) => {
+  const isCar = p.type === "cars";
+
+  const images = p.images?.length
+    ? p.images
+    : isCar
+      ? [
+          p.image,
+          "images/forged wheels.png",
+          "images/brembo-kit.png",
+          "images/turbo-kit.png",
+        ]
+      : [
+          p.image,
+          "images/brembo-kit.png",
+          "images/turbo-kit.png",
+          "images/forged wheels.png",
+        ];
+
+  const colors = p.colors?.length
+    ? p.colors
+    : isCar
+      ? [
+          { name: "أسود كربوني", hex: "#18181b", imgIndex: 0 },
+          { name: "أحمر سباقات", hex: "#dc2626", imgIndex: 0 },
+          { name: "أبيض لؤلؤي", hex: "#f8fafc", imgIndex: 0 },
+          { name: "أزرق ليلي", hex: "#1d4ed8", imgIndex: 0 },
+        ]
+      : [
+          { name: "أسود مطفي", hex: "#18181b", imgIndex: 0 },
+          { name: "أحمر رياضي", hex: "#dc2626", imgIndex: 0 },
+          { name: "فضي معدني", hex: "#94a3b8", imgIndex: 0 },
+        ];
+
+  const trims = p.trims?.length
+    ? p.trims
+    : isCar
+      ? [
+          { name: "Standard", subtitle: "التجهيز القياسي", extraPrice: 0 },
+          {
+            name: "Sport",
+            subtitle: "باقة الأداء الرياضي",
+            extraPrice: 180000,
+          },
+          {
+            name: "Full Option / GT",
+            subtitle: "أعلى فئة + ضمان 5 سنوات",
+            extraPrice: 350000,
+          },
+        ]
+      : [
+          {
+            name: "النسخة القياسية",
+            subtitle: "مطابقة لمواصفات المصنع",
+            extraPrice: 0,
+          },
+          {
+            name: "نسخة الأداء العالي",
+            subtitle: "تحمل حرارة وضغط مضاعف",
+            extraPrice: 4500,
+          },
+        ];
+
+  return { isCar, images, colors, trims };
+};
+
 window.STORE_PRODUCTS = [
   {
     id: 1,
@@ -33,6 +148,16 @@ window.STORE_PRODUCTS = [
     oldPrice: 4800000,
     badge: "عرض خاص",
     image: "images/nissan.png",
+    description:
+      "أقوى إصدارات نيسان الرياضية، بمحرك V6 تويين تيربو ونظام دفع رباعى ذكى يمنحك ثباتاً استثنائياً على السرعات العالية، مع تجهيزات داخلية فاخرة وباقة صيانة وضمان معتمد.",
+    details: [
+      "محرك V6 تويين تيربو بقوة 600 حصان",
+      "نظام دفع رباعى ذكى",
+      "ضمان معتمد لمدة 5 سنوات",
+      "فاتورة رسمية وتسليم سريع",
+    ],
+    // video: "videos/nissan-gtr.mp4",
+    // videoOrientation: "landscape", // أو "portrait" (لو سبتها فاضية بتتحدد لوحدها)
   },
   {
     id: 2,
@@ -47,6 +172,13 @@ window.STORE_PRODUCTS = [
     oldPrice: 51000,
     badge: "-25%",
     image: "images/brembo-kit.png",
+    // باقة: اشترِ 2 بسعر مخفض + هدية من giftIds (ids منتجات موجودة)
+    bundle: {
+      qty: 2,
+      price: 70000,
+      giftIds: [7, 11],
+      badge: "اشترِ 2 + هدية",
+    },
   },
   {
     id: 3,
@@ -145,6 +277,12 @@ window.STORE_PRODUCTS = [
     oldPrice: 57000,
     badge: "-13%",
     image: "images/forged wheels.png",
+    bundle: {
+      qty: 2,
+      price: 90000,
+      giftIds: [7],
+      badge: "اشترِ 2 + هدية",
+    },
   },
   {
     id: 10,
@@ -457,6 +595,15 @@ window.STORE_PRODUCTS = [
           <div class="cart-item__info">
             <span class="cart-item__cat">${item.category || ""}</span>
             <h4 class="cart-item__name">${item.name}</h4>
+            ${item.meta ? `<p class="cart-item__meta">${esc(item.meta)}</p>` : ""}
+            ${
+              item.gift
+                ? `<div class="cart-item__gift">
+                    <img src="${esc(item.gift.image)}" alt="" />
+                    <span><i class="fa-solid fa-gift"></i> هدية مجانية: ${esc(item.gift.name)}${item.gift.meta ? ` (${esc(item.gift.meta)})` : ""}</span>
+                  </div>`
+                : ""
+            }
             <span class="cart-item__price">${formatPrice(item.price)}</span>
             <div class="cart-item__controls">
               <div class="cart-qty">
@@ -516,6 +663,20 @@ window.STORE_PRODUCTS = [
     if (notify) {
       showNotification(product.name, {
         title: "تمت الإضافة إلى السلة",
+        showCartBtn: true,
+      });
+    }
+  };
+
+  // إضافة باقة (Bundle) كسطر واحد فى السلة بسعر الباقة (+ الهدية كبيانات)
+  const addBundle = (bundleItem, { notify = true } = {}) => {
+    if (!bundleItem) return;
+    cart.push({ ...bundleItem, qty: 1, bundle: true });
+    saveCart();
+    renderCart();
+    if (notify) {
+      showNotification(bundleItem.name, {
+        title: "تمت إضافة الباقة إلى السلة",
         showCartBtn: true,
       });
     }
@@ -722,6 +883,7 @@ window.STORE_PRODUCTS = [
 
   window.StoreCart = {
     add: addItem,
+    addBundle,
     open: openCart,
     close: closeCart,
     clear: clearCart,
@@ -1088,7 +1250,7 @@ window.STORE_PRODUCTS = [
       .map(
         (item) => `
         <article class="product-card" data-id="${item.id}">
-          ${item.badge ? `<span class="product-card__badge">${item.badge}</span>` : ""}
+          ${buildBadges(item)}
           <a href="product-details.html?id=${item.id}" class="product-card__media product-card__link">
             <img src="${item.image}" alt="${item.name}" loading="lazy" />
           </a>
@@ -1317,7 +1479,7 @@ window.STORE_PRODUCTS = [
       .map(
         (item) => `
         <article class="product-card" data-id="${item.id}">
-          ${item.badge ? `<span class="product-card__badge">${item.badge}</span>` : ""}
+          ${buildBadges(item)}
           <a href="product-details.html?id=${item.id}" class="product-card__media product-card__link">
             <img src="${item.image}" alt="${item.name}" loading="lazy" />
           </a>
@@ -1464,7 +1626,12 @@ window.STORE_PRODUCTS = [
     popupTimer = setTimeout(openSaleModal, POPUP_DELAY_MS);
   };
 
+  // onPageReady بتتنادى من حدثين (load + مهلة احتياطية 2.2 ثانية)،
+  // فلازم تشتغل مرة واحدة بس، وإلا الـ popup بيفتح تانى بعد ما تقفله
+  let pageReadyHandled = false;
   const onPageReady = () => {
+    if (pageReadyHandled) return;
+    pageReadyHandled = true;
     hidePreloader();
     scheduleSaleModal();
   };
@@ -1529,68 +1696,13 @@ window.STORE_PRODUCTS = [
 
   if (!product) return;
 
-  // بيانات افتراضية ذكية للصور والألوان والفئات حسب نوع المنتج (سيارة أو قطعة غيار)
-  const isCar = product.type === "cars";
-
-  const galleryImages = product.images?.length
-    ? product.images
-    : isCar
-      ? [
-          product.image,
-          "images/forged wheels.png",
-          "images/brembo-kit.png",
-          "images/turbo-kit.png",
-        ]
-      : [
-          product.image,
-          "images/brembo-kit.png",
-          "images/turbo-kit.png",
-          "images/forged wheels.png",
-        ];
-
-  const colorOptions = product.colors?.length
-    ? product.colors
-    : isCar
-      ? [
-          { name: "أسود كربوني", hex: "#18181b", imgIndex: 0 },
-          { name: "أحمر سباقات", hex: "#dc2626", imgIndex: 0 },
-          { name: "أبيض لؤلؤي", hex: "#f8fafc", imgIndex: 0 },
-          { name: "أزرق ليلي", hex: "#1d4ed8", imgIndex: 0 },
-        ]
-      : [
-          { name: "أسود مطفي", hex: "#18181b", imgIndex: 0 },
-          { name: "أحمر رياضي", hex: "#dc2626", imgIndex: 0 },
-          { name: "فضي معدني", hex: "#94a3b8", imgIndex: 0 },
-        ];
-
-  const trimOptions = product.trims?.length
-    ? product.trims
-    : isCar
-      ? [
-          { name: "Standard", subtitle: "التجهيز القياسي", extraPrice: 0 },
-          {
-            name: "Sport",
-            subtitle: "باقة الأداء الرياضي",
-            extraPrice: 180000,
-          },
-          {
-            name: "Full Option / GT",
-            subtitle: "أعلى فئة + ضمان 5 سنوات",
-            extraPrice: 350000,
-          },
-        ]
-      : [
-          {
-            name: "النسخة القياسية",
-            subtitle: "مطابقة لمواصفات المصنع",
-            extraPrice: 0,
-          },
-          {
-            name: "نسخة الأداء العالي",
-            subtitle: "تحمل حرارة وضغط مضاعف",
-            extraPrice: 4500,
-          },
-        ];
+  // الصور والألوان والفئات (افتراضية حسب نوع المنتج لو مش متحددة فى البيانات)
+  const {
+    isCar,
+    images: galleryImages,
+    colors: colorOptions,
+    trims: trimOptions,
+  } = getProductOptions(product);
 
   let activeImgIdx = 0;
   let selectedColor = colorOptions[0];
@@ -1611,6 +1723,36 @@ window.STORE_PRODUCTS = [
     $("#pdCrumbName").textContent = product.name;
   }
 
+  /* ---------- الباقة (Bundle) ----------
+     product.bundle = { qty, price, giftIds: [ids], badge } */
+  const bundle = product.bundle || null;
+  const bQty = bundle ? Number(bundle.qty) || 2 : 0;
+  const gifts = bundle
+    ? (bundle.giftIds || [])
+        .map((gid) => products.find((p) => String(p.id) === String(gid)))
+        .filter(Boolean)
+    : [];
+  const bundleSaving = bundle ? product.price * bQty - bundle.price : 0;
+
+  const bundleHTML = bundle
+    ? `
+      <div class="bp" id="pdBundle">
+        <div class="bp-head">
+          <span class="bp-tag">عرض الباقة</span>
+          <strong class="bp-title">اشترِ ${bQty} بـ ${formatPrice(bundle.price)}${gifts.length ? " + هدية مجانية" : ""}</strong>
+          ${
+            bundleSaving > 0
+              ? `<span class="bp-save"><s>${formatPrice(product.price * bQty)}</s> وفّر ${formatPrice(bundleSaving)}</span>`
+              : ""
+          }
+        </div>
+        <div class="bp-progress" aria-hidden="true"><span id="bpBar"></span></div>
+        <div class="bp-slots" id="bpSlots"></div>
+        <div class="bp-panel-wrap" id="bpPanel" aria-live="polite"></div>
+        <div class="bp-foot" id="bpFoot"></div>
+      </div>`
+    : "";
+
   detailsWrap.innerHTML = `
     <!-- اليمين: التفاصيل واختيار اللون والفئة -->
     <div class="pd-info">
@@ -1619,12 +1761,14 @@ window.STORE_PRODUCTS = [
           ${product.brandLabel ? `<span class="pd-brand-tag">${product.brandLabel}</span>` : ""}
           <span class="pd-cat-tag">${product.category}</span>
         </div>
-        <div class="pd-rating">
+        <a class="pd-rating" href="#reviews" id="pdRatingLink">
           <i class="fa-solid fa-star"></i>
           <strong>${Number(product.rating || 4.8).toFixed(1)}</strong>
           <span>(تقييم معتمد)</span>
-        </div>
+        </a>
       </div>
+
+      ${buildBadges(product, "pd-badges")}
 
       <h1 class="pd-title">${product.name}</h1>
 
@@ -1717,6 +1861,8 @@ window.STORE_PRODUCTS = [
           <span>أضف إلى السلة</span>
         </button>
       </div>
+
+      ${bundleHTML}
     </div>
 
     <!-- الشمال: معرض الصور مع التبديل -->
@@ -1833,6 +1979,456 @@ window.STORE_PRODUCTS = [
     );
   });
 
+  /* ---------- الفيديو + الوصف + التفاصيل + التقييمات ----------
+     حقول اختيارية فى بيانات المنتج:
+       description      : وصف طويل
+       details          : [ "نقطة 1", "نقطة 2" ]
+       video            : مسار الفيديو (الافتراضى videos/product-ID.mp4)
+       videoOrientation : "portrait" أو "landscape" (لو سبتها فاضية بتتحدد لوحدها) */
+  const longDesc =
+    product.description ||
+    (isCar
+      ? `${product.name} مصممة لتقدّم تجربة قيادة متوازنة بين الأداء والراحة، مع تجهيزات أمان حديثة وضمان معتمد وصيانة دورية من APEX AUTO.`
+      : `${product.name} قطعة أصلية مصنّعة بمعايير عالية لتتحمل أقسى ظروف القيادة، وتتوافق بدقة مع مواصفات المصنع مع ضمان شامل وفاتورة رسمية.`);
+
+  const detailsList = product.details?.length
+    ? product.details
+    : [
+        `القسم: ${product.category}`,
+        ...(product.brandLabel ? [`الماركة: ${product.brandLabel}`] : []),
+        "ضمان معتمد وفاتورة رسمية",
+        "توصيل وتسليم سريع",
+      ];
+
+  const videoSrc = product.video || `videos/product-${product.id}.mp4`;
+  const reviewsKey = `apex_auto_reviews_${product.id}`;
+
+  detailsWrap.insertAdjacentHTML(
+    "afterend",
+    `
+    <section class="pd-block pd-media${product.videoOrientation === "portrait" ? " is-portrait" : ""}" id="pdMedia">
+      <div class="pd-media__grid">
+        <div class="pd-media__video">
+          <div class="pd-video__frame" id="pdVideoFrame">
+            <video controls preload="metadata" playsinline poster="${esc(galleryImages[0])}" id="pdVideo">
+              <source src="${esc(videoSrc)}" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+        <div class="pd-media__text">
+          <h2 class="pd-h2">وصف المنتج</h2>
+          <p class="pd-long-desc">${esc(longDesc)}</p>
+          <ul class="pd-details">
+            ${detailsList.map((d) => `<li>${esc(d)}</li>`).join("")}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="pd-block pd-reviews" id="reviews">
+      <h2 class="pd-h2">آراء العملاء</h2>
+      <div class="pd-reviews__grid">
+        <div class="pd-reviews__summary" id="pdReviewSummary"></div>
+
+        <form class="pd-review-form" id="pdReviewForm" novalidate>
+          <h3>اكتب تقييمك</h3>
+          <div class="pd-stars-input" id="pdStarsInput" role="radiogroup" aria-label="تقييمك">
+            ${[1, 2, 3, 4, 5]
+              .map(
+                (i) =>
+                  `<button type="button" role="radio" aria-checked="false" aria-label="${i} نجوم" data-star="${i}"><i class="fa-regular fa-star"></i></button>`,
+              )
+              .join("")}
+          </div>
+          <div class="pd-field">
+            <label for="pdReviewName">الاسم</label>
+            <input id="pdReviewName" type="text" maxlength="40" placeholder="مثال: أحمد محمود" required />
+          </div>
+          <div class="pd-field">
+            <label for="pdReviewText">رأيك فى المنتج</label>
+            <textarea id="pdReviewText" rows="4" maxlength="600" placeholder="حدّثنا عن الجودة والأداء وتجربتك..." required></textarea>
+          </div>
+          <p class="pd-form-error" id="pdReviewError" role="alert" hidden></p>
+          <button type="submit" class="pd-submit">نشر التقييم</button>
+        </form>
+      </div>
+      <div class="pd-review-list" id="pdReviewList"></div>
+    </section>
+  `,
+  );
+
+  /* ---------- الفيديو: fallback + تحديد الاتجاه ---------- */
+  const videoEl = $("#pdVideo");
+  videoEl?.querySelector("source")?.addEventListener("error", () => {
+    const frame = $("#pdVideoFrame");
+    if (!frame) return;
+    frame.innerHTML = `
+      <div class="pd-video__empty">
+        <i class="fa-regular fa-circle-play" aria-hidden="true"></i>
+        <p>الفيديو قريباً</p>
+      </div>`;
+  });
+  if (videoEl && !product.videoOrientation) {
+    videoEl.addEventListener("loadedmetadata", () => {
+      $("#pdMedia")?.classList.toggle(
+        "is-portrait",
+        videoEl.videoHeight > videoEl.videoWidth,
+      );
+    });
+  }
+
+  /* ---------- التقييمات (محفوظة فى localStorage لكل منتج) ---------- */
+  const loadReviews = () => {
+    try {
+      const r = JSON.parse(localStorage.getItem(reviewsKey));
+      return Array.isArray(r) ? r : [];
+    } catch {
+      return [];
+    }
+  };
+  const saveReviews = (list) => {
+    try {
+      localStorage.setItem(reviewsKey, JSON.stringify(list));
+    } catch {}
+  };
+  const stars = (n) =>
+    [1, 2, 3, 4, 5]
+      .map(
+        (i) =>
+          `<i class="fa-${i <= Math.round(n) ? "solid" : "regular"} fa-star" aria-hidden="true"></i>`,
+      )
+      .join("");
+
+  let rating = 0;
+  const starButtons = $$("#pdStarsInput button");
+  const paintStars = (n) =>
+    starButtons.forEach((b, i) => {
+      b.querySelector("i").className =
+        `fa-${i < n ? "solid" : "regular"} fa-star`;
+      b.setAttribute("aria-checked", String(i + 1 === rating));
+    });
+
+  $("#pdStarsInput")?.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-star]");
+    if (!b) return;
+    rating = Number(b.dataset.star);
+    paintStars(rating);
+  });
+  starButtons.forEach((b, i) => {
+    b.addEventListener("mouseenter", () => paintStars(i + 1));
+    b.addEventListener("mouseleave", () => paintStars(rating));
+  });
+
+  const renderReviews = () => {
+    const list = loadReviews();
+    const count = list.length;
+    const avg = count ? list.reduce((a, r) => a + r.rating, 0) / count : 0;
+
+    // لو فيه تقييمات حقيقية بنعرضها بدل التقييم الثابت فوق
+    const ratingLink = $("#pdRatingLink");
+    if (ratingLink && count) {
+      ratingLink.innerHTML = `
+        <span class="pd-stars">${stars(avg)}</span>
+        <strong>${avg.toFixed(1)}</strong>
+        <span>(${count} تقييم)</span>`;
+    }
+
+    const bars = [5, 4, 3, 2, 1]
+      .map((n) => {
+        const c = list.filter((r) => r.rating === n).length;
+        const pct = count ? Math.round((c / count) * 100) : 0;
+        return `
+          <div class="pd-bar">
+            <span>${n}</span>
+            <i class="fa-solid fa-star" aria-hidden="true"></i>
+            <div class="pd-bar__track"><div class="pd-bar__fill" style="width:${pct}%"></div></div>
+            <span class="pd-bar__n">${c}</span>
+          </div>`;
+      })
+      .join("");
+
+    $("#pdReviewSummary").innerHTML = `
+      <div class="pd-avg">
+        <strong>${count ? avg.toFixed(1) : "–"}</strong>
+        <div>
+          <div class="pd-stars">${stars(avg)}</div>
+          <span>${count} تقييم</span>
+        </div>
+      </div>
+      ${bars}`;
+
+    $("#pdReviewList").innerHTML = count
+      ? list
+          .map(
+            (r) => `
+          <article class="pd-review">
+            <header>
+              <strong>${esc(r.name)}</strong>
+              <time>${esc(r.date)}</time>
+            </header>
+            <div class="pd-stars">${stars(r.rating)}</div>
+            <p>${esc(r.text)}</p>
+          </article>`,
+          )
+          .join("")
+      : `<p class="pd-review-empty">كن أول من يقيّم هذا المنتج.</p>`;
+  };
+  renderReviews();
+
+  $("#pdReviewForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#pdReviewName").value.trim();
+    const text = $("#pdReviewText").value.trim();
+    const err = $("#pdReviewError");
+
+    if (!rating || !name || !text) {
+      err.textContent = !rating
+        ? "من فضلك اختر تقييم بالنجوم."
+        : "من فضلك اكتب اسمك ورأيك.";
+      err.hidden = false;
+      return;
+    }
+    err.hidden = true;
+
+    const list = loadReviews();
+    list.unshift({
+      name,
+      text,
+      rating,
+      date: new Date().toLocaleDateString("en-GB"),
+    });
+    saveReviews(list);
+
+    e.target.reset();
+    rating = 0;
+    paintStars(0);
+    renderReviews();
+    window.StoreCart?.notify?.("شكراً لك! تم نشر تقييمك.", {
+      title: "تم إضافة التقييم",
+      showCartBtn: false,
+    });
+  });
+
+  /* ---------- منطق الباقة (خطوة بخطوة) ---------- */
+  if (bundle) {
+    const pieces = Array.from({ length: bQty }, () => ({ color: 0, trim: 0 }));
+    const hasGift = gifts.length > 0;
+    const stepCount = bQty + (hasGift ? 1 : 0);
+    let gift = gifts[0] || null;
+    let giftColor = 0;
+    let step = 0;
+
+    const root = $("#pdBundle");
+    const slotsEl = $("#bpSlots");
+    const panelEl = $("#bpPanel");
+    const footEl = $("#bpFoot");
+    const barEl = $("#bpBar");
+
+    const extrasTotal = () =>
+      pieces.reduce(
+        (sum, pc) => sum + Number(trimOptions[pc.trim]?.extraPrice || 0),
+        0,
+      );
+    const bundleTotal = () => Number(bundle.price) + extrasTotal();
+
+    const colorBtns = (list, sel) =>
+      list
+        .map(
+          (c, i) => `
+        <button type="button" class="bp-color${i === sel ? " is-selected" : ""}" data-color="${i}"
+          style="--swatch:${esc(c.hex)}" title="${esc(c.name)}" aria-label="${esc(c.name)}">
+          <i class="fa-solid fa-check bp-check" aria-hidden="true"></i>
+        </button>`,
+        )
+        .join("");
+
+    const trimBtns = (sel) =>
+      trimOptions
+        .map(
+          (t, i) => `
+        <button type="button" class="bp-trim${i === sel ? " is-selected" : ""}" data-trim="${i}">
+          <strong>${esc(t.name)}</strong>
+          <span>${esc(t.subtitle)}${t.extraPrice ? ` (+${formatPrice(t.extraPrice)})` : ""}</span>
+        </button>`,
+        )
+        .join("");
+
+    const renderSlots = () => {
+      const items = pieces.map((pc, i) => {
+        const c = colorOptions[pc.color];
+        return {
+          label: `القطعة ${i + 1}`,
+          img: galleryImages[c.imgIndex || 0] || product.image,
+          hex: c.hex,
+          meta: `${c.name} · ${trimOptions[pc.trim].name}`,
+        };
+      });
+      if (hasGift && gift) {
+        const go = getProductOptions(gift);
+        const gc = go.colors[giftColor];
+        items.push({
+          label: "هدية مجانية",
+          img: go.images[gc.imgIndex || 0] || gift.image,
+          hex: gc.hex,
+          meta: gc.name,
+          gift: true,
+        });
+      }
+      slotsEl.innerHTML = items
+        .map(
+          (it, i) => `
+        <button type="button" class="bp-slot${i === step ? " is-active" : ""}${it.gift ? " is-gift" : ""}" data-step="${i}">
+          <span class="bp-slot__img"><img src="${esc(it.img)}" alt="" /></span>
+          <span class="bp-slot__label">${esc(it.label)}</span>
+          <span class="bp-slot__meta"><i class="bp-dot" style="--swatch:${esc(it.hex)}"></i>${esc(it.meta)}</span>
+        </button>`,
+        )
+        .join("");
+      barEl.style.width = `${((step + 1) / stepCount) * 100}%`;
+    };
+
+    const renderPanel = (animate) => {
+      const cls = `bp-panel${animate ? " is-entering" : ""}`;
+      if (step < bQty) {
+        const pc = pieces[step];
+        panelEl.innerHTML = `
+          <div class="${cls}">
+            <div class="bp-panel__top">
+              <h4>اختر القطعة ${step + 1}</h4>
+              ${step > 0 ? `<button type="button" class="bp-copy" data-copy>نفس القطعة ${step}</button>` : ""}
+            </div>
+            <span class="bp-label">اللون: <strong>${esc(colorOptions[pc.color].name)}</strong></span>
+            <div class="bp-colors">${colorBtns(colorOptions, pc.color)}</div>
+            <span class="bp-label">الفئة / الطراز</span>
+            <div class="bp-trims">${trimBtns(pc.trim)}</div>
+          </div>`;
+      } else {
+        const go = getProductOptions(gift);
+        panelEl.innerHTML = `
+          <div class="${cls}">
+            <div class="bp-panel__top"><h4>اختر هديتك المجانية</h4></div>
+            <div class="bp-gifts">
+              ${gifts
+                .map(
+                  (g) => `
+                <button type="button" class="bp-gift${g.id === gift.id ? " is-selected" : ""}" data-gift="${g.id}">
+                  <span class="bp-gift__img"><img src="${esc(g.image)}" alt="" loading="lazy" /></span>
+                  <span class="bp-gift__name">${esc(g.name)}</span>
+                  <span class="bp-gift__price"><s>${formatPrice(g.price)}</s> <b>مجاناً</b></span>
+                  <i class="fa-solid fa-check bp-check" aria-hidden="true"></i>
+                </button>`,
+                )
+                .join("")}
+            </div>
+            <span class="bp-label">لون الهدية: <strong>${esc(go.colors[giftColor].name)}</strong></span>
+            <div class="bp-colors">${colorBtns(go.colors, giftColor)}</div>
+          </div>`;
+      }
+    };
+
+    const renderFoot = () => {
+      const last = step === stepCount - 1;
+      const nextLabel =
+        step + 1 < bQty ? `القطعة ${step + 2}` : "اختيار الهدية";
+      footEl.innerHTML = `
+        ${step > 0 ? `<button type="button" class="bp-back" data-back><i class="fa-solid fa-arrow-right"></i> رجوع</button>` : "<span></span>"}
+        <button type="button" class="bp-go${last ? " is-final" : ""}" data-next>
+          ${
+            last
+              ? `أضف الباقة — ${formatPrice(bundleTotal())}`
+              : `التالي: ${nextLabel} <i class="fa-solid fa-arrow-left"></i>`
+          }
+        </button>`;
+    };
+
+    const goTo = (n) => {
+      step = Math.max(0, Math.min(stepCount - 1, n));
+      renderSlots();
+      renderPanel(true);
+      renderFoot();
+      if (step < bQty) {
+        const c = colorOptions[pieces[step].color];
+        if (typeof c.imgIndex === "number") setGalleryImage(c.imgIndex);
+      }
+    };
+
+    const refresh = () => {
+      renderSlots();
+      renderPanel(false);
+      renderFoot();
+    };
+
+    const addBundle = () => {
+      const first = colorOptions[pieces[0].color];
+      const go = hasGift && gift ? getProductOptions(gift) : null;
+      window.StoreCart?.addBundle({
+        id: `bundle-${product.id}-${Date.now()}`,
+        name: `${product.name} — باقة ${bQty} قطع`,
+        category: product.category,
+        price: bundleTotal(),
+        image: galleryImages[first.imgIndex || 0] || product.image,
+        meta: pieces
+          .map(
+            (pc, i) =>
+              `#${i + 1} ${colorOptions[pc.color].name} / ${trimOptions[pc.trim].name}`,
+          )
+          .join(" • "),
+        gift: go
+          ? {
+              id: gift.id,
+              name: gift.name,
+              image:
+                go.images[go.colors[giftColor].imgIndex || 0] || gift.image,
+              meta: go.colors[giftColor].name,
+            }
+          : null,
+      });
+    };
+
+    root.addEventListener("click", (e) => {
+      const slot = e.target.closest(".bp-slot");
+      if (slot) return goTo(Number(slot.dataset.step));
+      if (e.target.closest("[data-back]")) return goTo(step - 1);
+      if (e.target.closest("[data-next]")) {
+        return step < stepCount - 1 ? goTo(step + 1) : addBundle();
+      }
+      if (e.target.closest("[data-copy]")) {
+        pieces[step] = { ...pieces[step - 1] };
+        const c = colorOptions[pieces[step].color];
+        if (typeof c.imgIndex === "number") setGalleryImage(c.imgIndex);
+        return refresh();
+      }
+
+      const g = e.target.closest(".bp-gift");
+      if (g) {
+        gift = gifts.find((x) => String(x.id) === g.dataset.gift) || gift;
+        giftColor = 0;
+        return refresh();
+      }
+
+      const colorBtn = e.target.closest(".bp-color");
+      if (colorBtn) {
+        const i = Number(colorBtn.dataset.color);
+        if (step < bQty) {
+          pieces[step].color = i;
+          const c = colorOptions[i];
+          if (typeof c.imgIndex === "number") setGalleryImage(c.imgIndex);
+        } else {
+          giftColor = i;
+        }
+        return refresh();
+      }
+
+      const trimBtn = e.target.closest(".bp-trim");
+      if (trimBtn && step < bQty) {
+        pieces[step].trim = Number(trimBtn.dataset.trim);
+        refresh();
+      }
+    });
+
+    refresh();
+  }
+
   /* ---------- Related Products ---------- */
   const relatedGrid = $("#relatedProductsGrid");
   if (relatedGrid) {
@@ -1850,7 +2446,7 @@ window.STORE_PRODUCTS = [
       .map(
         (item) => `
         <article class="product-card" data-id="${item.id}">
-          ${item.badge ? `<span class="product-card__badge">${item.badge}</span>` : ""}
+          ${buildBadges(item)}
           <a href="product-details.html?id=${item.id}" class="product-card__media product-card__link">
             <img src="${item.image}" alt="${item.name}" loading="lazy" />
           </a>
@@ -1974,6 +2570,8 @@ window.STORE_PRODUCTS = [
                       <img src="${item.image}" alt="${item.name}" loading="lazy" />
                       <div class="order-mini-item__info">
                         <div class="order-mini-item__name">${item.name}</div>
+                        ${item.meta ? `<span class="order-mini-item__sub">${esc(item.meta)}</span>` : ""}
+                        ${item.gift ? `<span class="order-mini-item__sub"><i class="fa-solid fa-gift"></i> هدية مجانية: ${esc(item.gift.name)}</span>` : ""}
                         <span class="order-mini-item__sub">
                           الكمية: ${item.qty} × ${formatPrice(item.price)}
                         </span>
@@ -2136,6 +2734,8 @@ window.STORE_PRODUCTS = [
                   <img src="${item.image}" alt="${item.name}" loading="lazy" />
                   <div class="order-mini-item__info">
                     <div class="order-mini-item__name">${item.name}</div>
+                        ${item.meta ? `<span class="order-mini-item__sub">${esc(item.meta)}</span>` : ""}
+                        ${item.gift ? `<span class="order-mini-item__sub"><i class="fa-solid fa-gift"></i> هدية مجانية: ${esc(item.gift.name)}</span>` : ""}
                     <span class="order-mini-item__sub">
                       الكمية: ${item.qty} × ${formatPrice(item.price)}
                     </span>
@@ -2640,4 +3240,164 @@ window.STORE_PRODUCTS = [
       closeSearch({ returnFocus: true });
     }
   });
+})();
+
+/* =====================================================================
+   17. Recent Purchase Popup (Social Proof)
+   ===================================================================== */
+(() => {
+  const defaultPurchases = [
+    {
+      productId: "1",
+      buyer: "Nourhan",
+      city: "Cairo",
+      minutesAgo: 12,
+    },
+    {
+      productId: "5",
+      buyer: "Karim",
+      city: "Giza",
+      minutesAgo: 25,
+    },
+    {
+      productId: "8",
+      buyer: "Salma",
+      city: "Alexandria",
+      minutesAgo: 41,
+    },
+    {
+      productId: "4",
+      buyer: "Youssef",
+      city: "Mansoura",
+      minutesAgo: 58,
+    },
+  ];
+
+  const purchases =
+    Array.isArray(window.WANDA_RECENT_PURCHASES) &&
+    window.WANDA_RECENT_PURCHASES.length
+      ? window.WANDA_RECENT_PURCHASES
+      : defaultPurchases;
+
+  const catalogProducts =
+    Array.isArray(window.WANDA_PRODUCTS) && window.WANDA_PRODUCTS.length
+      ? window.WANDA_PRODUCTS
+      : typeof window.STORE_PRODUCTS !== "undefined" &&
+          Array.isArray(window.STORE_PRODUCTS)
+        ? window.STORE_PRODUCTS
+        : [];
+
+  if (
+    !Array.isArray(purchases) ||
+    purchases.length === 0 ||
+    catalogProducts.length === 0
+  ) {
+    return;
+  }
+
+  const DISPLAY_MS = 4000; // مدة ظهور الـ popup
+  const INTERVAL_MS = 8000; // المدة بين كل مرة والتانية
+  const INITIAL_DELAY_MS = 4500; // أول ظهور بعد فتح الصفحة
+
+  const proof = document.createElement("aside");
+  proof.className = "proof";
+  proof.setAttribute("aria-live", "polite");
+  proof.style.setProperty("--proof-ms", `${DISPLAY_MS}ms`);
+  document.body.appendChild(proof);
+
+  let index = 0;
+  let hideTimer = null;
+  let nextTimer = null;
+  let dismissed = false;
+
+  const formatTime = (mins) => {
+    if (!mins || mins < 1) return "Just now";
+    if (mins < 60) return `${mins} minutes ago`;
+    const hrs = Math.floor(mins / 60);
+    return `${hrs} ${hrs === 1 ? "hour" : "hours"} ago`;
+  };
+
+  const getProductImage = (product) => {
+    if (Array.isArray(product.image)) return product.image[0] || "";
+    if (Array.isArray(product.images)) return product.images[0] || "";
+    return product.image || "";
+  };
+
+  const getProductHref = (id) =>
+    `product-details.html?id=${encodeURIComponent(id)}`;
+
+  const hide = () => {
+    proof.classList.remove("is-visible", "is-paused");
+    clearTimeout(hideTimer);
+    if (!dismissed) {
+      nextTimer = setTimeout(showNext, INTERVAL_MS);
+    }
+  };
+
+  const showNext = () => {
+    if (dismissed) return;
+
+    const entry = purchases[index % purchases.length];
+    index++;
+
+    const product = catalogProducts.find(
+      (p) => String(p._id ?? p.id) === String(entry.productId),
+    );
+    if (!product) {
+      nextTimer = setTimeout(showNext, 1000);
+      return;
+    }
+
+    const prodId = String(product._id ?? product.id);
+    const imgSrc = getProductImage(product);
+    const buyer = entry.buyer || "Someone";
+    const city = entry.city ? ` in ${entry.city}` : "";
+
+    proof.innerHTML = `
+      <a class="proof__link" href="${esc(getProductHref(prodId))}">
+        <div class="proof__img">
+          <img src="${esc(imgSrc)}" alt="${esc(product.name)}" loading="lazy" />
+        </div>
+        <div class="proof__body">
+          <p class="proof__who"><b>${esc(buyer)}</b>${esc(city)} purchased</p>
+          <p class="proof__name">${esc(product.name)}</p>
+          <p class="proof__time"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>${esc(formatTime(entry.minutesAgo))}</p>
+        </div>
+      </a>
+      <button type="button" class="proof__close" aria-label="Close notification">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+      <span class="proof__bar" aria-hidden="true"></span>
+    `;
+
+    // إعادة تشغيل أنيميشن الشريط السفلي
+    void proof.offsetWidth;
+    proof.classList.add("is-visible");
+
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hide, DISPLAY_MS);
+  };
+
+  // إيقاف المؤقت مؤقتاً عند الوقوف بالماوس على الـ popup
+  proof.addEventListener("mouseenter", () => {
+    proof.classList.add("is-paused");
+    clearTimeout(hideTimer);
+  });
+
+  proof.addEventListener("mouseleave", () => {
+    if (!proof.classList.contains("is-visible")) return;
+    proof.classList.remove("is-paused");
+    hideTimer = setTimeout(hide, 2500);
+  });
+
+  // زر الإغلاق
+  proof.addEventListener("click", (e) => {
+    if (!e.target.closest(".proof__close")) return;
+    e.preventDefault();
+    dismissed = true;
+    clearTimeout(nextTimer);
+    hide();
+  });
+
+  nextTimer = setTimeout(showNext, INITIAL_DELAY_MS);
 })();
